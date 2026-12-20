@@ -115,6 +115,43 @@ const SHOTS = process.env.SHOTS || '';
     if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '.png' });
     check(id + ' (' + n + ' Computer) endet mit Ergebnis', await waitResult(240000));
   }
+  // Phase 3: Würfelblock komplett mit 2 Spielern
+  for (const id of ['wuerfelblock', 'symbolwuerfel']) {
+    await setup(id, 2, []);
+    await page.waitForTimeout(300);
+    for (let t = 0; t < 13; t++) for (const z of [0, 1]) {
+      await page.click('.zone[data-seat="' + z + '"] [data-action="roll"]', { force: true });
+      await page.waitForTimeout(470);
+      const can = await page.$('.zone[data-seat="' + z + '"] .wb-row.can');
+      if (can) await can.click({ force: true });
+    }
+    check(id + ': 13 Züge eingetragen, Spiel endet', await waitResult(5000));
+  }
+  await setup('wuerfelblock-turbo', 1, []);
+  await page.waitForTimeout(26500);
+  check('Würfelblock Turbo: Zeit um trägt automatisch ein', (await page.$$('.wb-row.used')).length === 1);
+  // Würfelflitzer: passende Plättchen antippen
+  await setup('wuerfelflitzer', 2, []);
+  await page.waitForTimeout(2000);
+  const fdice = await page.$$eval('.zone[data-seat="0"] .wf-dice .die', (ds) => ds.map((d) => d.querySelectorAll('.pip').length));
+  let flips = 0;
+  for (const v of fdice) {
+    const t = await page.$('.zone[data-seat="0"] .wf-tile:not(.done):text-is("' + v + '")') || await page.$('.zone[data-seat="0"] .wf-tile.star:not(.done)');
+    if (t) { await t.click({ force: true }); flips++; }
+  }
+  check('Würfelflitzer: passende Plättchen drehen sich um', (await page.$eval('.zone[data-seat="0"] .zone-score', (e) => +e.textContent)) === flips);
+  // Würfelspiele gegeneinander, Computer gegen Computer
+  for (const [id, n] of [['bluffwuerfel', 2], ['gipfelsturm', 3], ['kippwuerfel', 2]]) {
+    await setup(id, n, Array.from({ length: n }, (_, i) => i));
+    await page.waitForTimeout(2500);
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '.png' });
+    check(id + ' (' + n + ' Computer) endet mit Ergebnis', await waitResult(240000));
+  }
+  await setup('kippwuerfel', 2, [1]);
+  await page.click('.kw-cell[data-r="6"][data-c="3"]');
+  await page.click('.kw-cell[data-r="5"][data-c="3"]');
+  check('Kippwürfel: Würfel gekippt', !!(await page.$('.kw-cell[data-r="5"][data-c="3"] .die')));
+
   // Menschlicher Zug bei 31
   await setup('einunddreissig', 2, [1]);
   await page.waitForTimeout(1500);

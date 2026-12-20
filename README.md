@@ -42,7 +42,19 @@ Patiencen spielen alle gleichzeitig mit demselben Blatt, jeder im eigenen Bereic
 | Black Jack | Black Jack gegen die Bank | 1–4, Computer möglich | gemeinsamer Tisch |
 | Black-Jack-Duell | Black Jack (Battle) mit Setzrunde | 2–4, Computer möglich | gemeinsamer Tisch |
 
-Der Karten-Baustein liegt in `js/core/cards.js` (Deck, Kartengrafik in HTML/CSS, `Cards.registerSolo` für Patiencen).
+## Spiele (Phase 3: Würfel)
+
+| Spiel | Vorbild-Mechanik | Spieler | Layout |
+|---|---|---|---|
+| Würfelblock | Kniffel (5 Würfel, 13 Felder) | 1–4, alle gleichzeitig | eigene Bereiche |
+| Würfelblock Turbo | Knuffel (25 s pro Zug) | 1–4, alle gleichzeitig | eigene Bereiche |
+| Symbolwürfel | Pick Up (Symbole, max. 2 halten, Zeitbonus) | 1–4, alle gleichzeitig | eigene Bereiche |
+| Würfelflitzer | Crazy Dice (Plättchen passend zu den Würfeln umdrehen, Stern als Joker) | 1–4 | eigene Bereiche |
+| Bluff-Würfel | Liars Dice (verdeckt bieten oder anzweifeln, Einsen sind Joker) | 2–4, Computer möglich | gemeinsamer Tisch |
+| Gipfelsturm | Cant Stop (Push-your-luck, Spalten 2–12) | 2–4, Computer möglich | gemeinsamer Tisch |
+| Kippwürfel | Cublino (Würfel kippen, Kämpfe, gegnerische Grundlinie erreichen) | 2, Computer möglich | gemeinsamer Tisch |
+
+Der Würfel-Baustein liegt in `js/core/dice.js`, der Karten-Baustein in `js/core/cards.js` (Deck, Kartengrafik in HTML/CSS, `Cards.registerSolo` für Patiencen).
 
 ## Aufbau
 
@@ -52,6 +64,7 @@ css/style.css         Gestaltung für Menü, Tisch und alle Spiele
 js/core/util.js       Helfer: DOM, Zufall mit Startwert, Töne (WebAudio)
 js/core/table.js      Grundgerüst: Menü, Spielerwahl, Tisch-Layouts, Punkte, Ergebnis
 js/core/cards.js      Karten-Baustein: Deck, Kartengrafik, Rahmen für Patiencen
+js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
 js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
