@@ -1,0 +1,70 @@
+# Spieletisch
+
+Browser-Nachbau eines Kneipen-Spieletischs für den privaten Gebrauch: viele kleine Spiele für bis zu 4 Personen an **einem** Bildschirm (Touch-Tisch, Tablet oder PC mit Maus). Eigene Namen und eigene Grafik, keine Original-Assets.
+
+## Starten
+
+- **Ohne alles:** `index.html` im Browser öffnen (funktioniert auch offline, kein Build nötig).
+- **Mit lokalem Server:** `python3 -m http.server 8765` und dann <http://localhost:8765> öffnen.
+- **Eine Datei zum Weitergeben:** `python3 tools/bundle.py` erzeugt `dist/spieletisch.html` mit allem drin.
+
+Im Menü oben rechts gibt es Vollbild und Ton an/aus. Ein Spiel lässt sich direkt über die Adresse öffnen, z. B. `index.html#farbflut`.
+
+## Spiele (Phase 1)
+
+| Spiel | Vorbild-Mechanik | Spieler | Layout |
+|---|---|---|---|
+| Vier in Reihe | Get4 / Vier gewinnt | 2, auch gegen Computer | gemeinsames Brett |
+| Ringe-Duell | Tic Tac Four (Ringe in 3 Größen) | 2–4, Computer möglich | gemeinsames Brett |
+| Kästchen-Jagd | Dots & Boxes mit ×2, ×3 und Bomben | 2–4, Computer möglich | gemeinsames Brett |
+| Memory-Rennen | Memory, alle gleichzeitig, 90 s | 1–4 | eigene Bereiche |
+| Farbflut | Indian Colour (Farbe wählen, Gebiet erobern) | 2–4, Computer möglich | gemeinsames Brett |
+| Farbjagd | Cubex (eigene Farbe schnell antippen), 60 s | 1–4 | eigene Bereiche |
+| Flatterflug | Jumpybird (tippen zum Flattern) | 1–4 | eigene Bereiche |
+
+## Aufbau
+
+```
+index.html            lädt alles (klassische Skripte, kein Build)
+css/style.css         Gestaltung für Menü, Tisch und alle Spiele
+js/core/util.js       Helfer: DOM, Zufall mit Startwert, Töne (WebAudio)
+js/core/table.js      Grundgerüst: Menü, Spielerwahl, Tisch-Layouts, Punkte, Ergebnis
+js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
+tests/smoke.js        Browser-Test mit Playwright
+tools/bundle.py       packt alles in eine HTML-Datei
+```
+
+### Tisch-Layouts
+
+- `layout: 'board'` – ein gemeinsames Spielfeld in der Mitte (`ctx.center`), jede Person hat eine eigene Leiste an ihrer Tischseite (`ctx.bars[i]`), zu ihr gedreht. Reihenfolge der Sitze: unten, links, oben, rechts.
+- `layout: 'zones'` – jede Person bekommt einen eigenen Bereich (`ctx.zones[i].body`), die oberen Bereiche sind um 180° gedreht. Gut für Spiele, bei denen alle gleichzeitig spielen.
+
+Alle Eingaben laufen über Pointer Events (`ctx.tap`), so können mehrere Finger gleichzeitig tippen.
+
+### Neues Spiel anlegen
+
+```js
+Table.register({
+  id: 'mein-spiel', name: 'Mein Spiel', category: 'Brett', accent: '#ff8a3d',
+  minPlayers: 2, maxPlayers: 4, cpu: false, layout: 'board',
+  icon: '<svg viewBox="0 0 100 100">…</svg>',
+  description: 'Ein Satz.', rules: ['Regel 1', 'Regel 2'],
+  start(ctx) {
+    // ctx.players, ctx.center / ctx.bars / ctx.zones, ctx.tap, ctx.after, ctx.every, ctx.loop,
+    // ctx.setScore(i, v), ctx.setStatus(i, text), ctx.setActive(i), ctx.timerBar(sek, fn), ctx.finish({ scores })
+    return { destroy() {} };
+  },
+});
+```
+
+Dann die Datei in `index.html` eintragen.
+
+## Testen
+
+```
+python3 -m http.server 8765 &
+npm i -D playwright   # falls noch nicht vorhanden
+node tests/smoke.js
+```
+
+Der Test spielt die Rundenspiele Computer gegen Computer bis zum Ende, prüft Eingaben in allen Spielen und meldet JavaScript-Fehler.

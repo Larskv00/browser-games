@@ -1,0 +1,105 @@
+// Smoke-Test: node tests/smoke.js [url]  (braucht Playwright)
+const { chromium } = require('playwright');
+const URL = process.argv[2] || 'http://localhost:8765/';
+const SHOTS = process.env.SHOTS || '';
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(URL);
+  const ids = await page.$$eval('.tile', (t) => t.map((x) => x.dataset.game));
+  console.log('Spiele im Menü:', ids.join(', '));
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/menu.png' });
+  let failed = 0;
+
+  async function setup(id, count, cpuSeats) {
+    await page.goto(URL + '#' + id);
+    await page.reload();
+    await page.click('.count-btn[data-count="' + count + '"]');
+    for (const s of cpuSeats || []) await page.click('.seat-chip[data-seat="' + s + '"]');
+    await page.click('[data-action="start"]');
+  }
+  async function waitResult(ms) {
+    try { await page.waitForSelector('[data-overlay="result"]', { timeout: ms }); return true; } catch (e) { return false; }
+  }
+  function check(name, ok) { console.log((ok ? 'OK   ' : 'FAIL ') + name); if (!ok) failed++; }
+
+  // Rundenspiele: Computer gegen Computer bis zum Ende
+  for (const [id, n] of [['vier-in-reihe', 2], ['ringe-duell', 4], ['kaestchen', 3], ['farbflut', 4]]) {
+    await setup(id, n, Array.from({ length: n }, (_, i) => i));
+    await page.waitForTimeout(1200);
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '.png' });
+    check(id + ' (' + n + ' Computer) endet mit Ergebnis', await waitResult(120000));
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '-ende.png' });
+  }
+
+  // Menschlicher Zug in Vier in Reihe
+  await setup('vier-in-reihe', 2, []);
+  await page.click('.c4-col[data-col="3"]');
+  await page.click('.c4-col[data-col="3"]');
+  check('Vier in Reihe: zwei Steine gesetzt', (await page.$$('.c4-disc')).length === 2);
+
+  // Menschlicher Zug in Kästchen
+  await setup('kaestchen', 2, []);
+  const box = await page.$eval('.db-board', (s) => { const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  await page.mouse.click(box.x + box.w * (24 + 50) / 648, box.y + box.h * 24 / 548);
+  check('Kästchen: Linie gezogen', (await page.$$('.db-line')).length === 1);
+
+  // Ringe-Duell: Größe wählen und setzen
+  await setup('ringe-duell', 2, []);
+  const active = await page.$eval('.bar.active', (b) => b.dataset.seat);
+  await page.click('.bar[data-seat="' + active + '"] .rd-pick[data-size="0"]');
+  await page.click('.rd-cell[data-cell="4"]');
+  check('Ringe-Duell: Ring gesetzt', (await page.$$('.rd-cell circle')).length === 1);
+
+  // Farbflut: Farbe wählen
+  await setup('farbflut', 2, []);
+  const seat = await page.$eval('.bar.active', (b) => b.dataset.seat);
+  const free = await page.$$('.bar[data-seat="' + seat + '"] .ff-pick:not(.blocked)');
+  await free[0].click();
+  check('Farbflut: Zug gewechselt', (await page.$eval('.bar.active', (b) => b.dataset.seat)) !== seat);
+
+  // Memory: 4 Spieler, Karten antippen
+  await setup('memory-rennen', 4, []);
+  await page.waitForTimeout(300);
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/memory-rennen.png' });
+  const syms = await page.$$eval('.zone[data-seat="0"] .mem-card', (cs) => cs.map((c) => c.querySelector('.front').textContent));
+  const first = syms[0]; const pair = syms.indexOf(first, 1);
+  await page.click('.zone[data-seat="0"] .mem-card[data-idx="0"]');
+  await page.click('.zone[data-seat="0"] .mem-card[data-idx="' + pair + '"]');
+  check('Memory: Paar zählt', (await page.$eval('.zone[data-seat="0"] .zone-score', (e) => e.textContent)) === '1');
+  // obere Zone (gedreht) antippen
+  await page.click('.zone[data-seat="2"] .mem-card[data-idx="0"]');
+  check('Memory: gedrehte Zone reagiert', (await page.$$('.zone[data-seat="2"] .mem-card.up')).length === 1);
+
+  // Farbjagd: 2 Spieler, eigene Farbe treffen
+  await setup('farbjagd', 2, []);
+  await page.waitForTimeout(2500);
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/farbjagd.png' });
+  const hitOk = await page.evaluate(() => {
+    const z = document.querySelector('.zone[data-seat="0"]');
+    const col = getComputedStyle(z).getPropertyValue('--pc').trim();
+    return col;
+  });
+  const lit = await page.$$('.zone[data-seat="0"] .fj-cell[style*="background"]');
+  check('Farbjagd: Felder leuchten auf (' + hitOk + ')', lit.length > 0);
+
+  // Flatterflug: 2 Spieler, einer flattert, beide stürzen irgendwann
+  await setup('flatterflug', 2, []);
+  await page.waitForTimeout(3600);
+  const zb = await page.$eval('.zone[data-seat="0"] .zone-body', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  for (let i = 0; i < 6; i++) { await page.mouse.click(zb.x, zb.y); await page.waitForTimeout(280); }
+  if (SHOTS) await page.screenshot({ path: SHOTS + '/flatterflug.png' });
+  check('Flatterflug endet, wenn alle abgestürzt sind', await waitResult(15000));
+
+  // Menü-Rückkehr
+  await page.click('[data-action="menu"]');
+  check('Zurück im Menü', (await page.$$('.tile')).length === ids.length);
+
+  check('Keine JS-Fehler' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})();
