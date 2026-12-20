@@ -365,3 +365,81 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .kw-cell.target::after { content: ''; position: absolute; width: 34%; height: 34%; border-radius: 50%; background: #35d07f; box-shadow: 0 0 14px #35d07f; }
 .kw-cell.sel .die { box-shadow: 0 0 0 4px #ffd84d, 0 0 18px #ffd84d; }
 .kw-cell.last { outline: 3px solid #ffffff60; outline-offset: -3px; }
+
+/* ================= Raster-Baustein ================= */
+.gview { position: absolute; }
+.gview-bg { position: absolute; inset: 0; border-radius: 10px; background: #0a0f1d99; box-shadow: inset 0 0 0 2px #ffffff10; }
+.gcell { position: absolute; box-shadow: inset 0 0 0 1px #ffffff0a; }
+.gtile { position: absolute; display: grid; place-items: center; transition: left .18s ease-out, top .18s ease-out, transform .18s, opacity .25s; font-weight: 900; line-height: 1; }
+.gtile.enter { animation: genter .22s ease-out; }
+.gtile.leave { transform: scale(.2); opacity: 0; pointer-events: none; }
+@keyframes genter { from { transform: scale(.4); opacity: 0; } }
+.gtile.sel { z-index: 3; transform: scale(1.12); }
+.gtile.sel .gem { filter: brightness(1.3) drop-shadow(0 0 6px #fff); }
+.gtile.hint .gem { animation: ghint .7s ease-in-out infinite alternate; }
+@keyframes ghint { to { transform: scale(.82); } }
+.gem { display: block; width: 78%; height: 78%; background: radial-gradient(circle at 35% 30%, #fff9 0 10%, var(--g) 45%, color-mix(in srgb, var(--g) 55%, #000) 100%); }
+.gem.k0 { --g: #ff4f6d; clip-path: circle(50%); }
+.gem.k1 { --g: #3da5ff; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.gem.k2 { --g: #35d07f; clip-path: polygon(50% 2%, 98% 38%, 80% 96%, 20% 96%, 2% 38%); }
+.gem.k3 { --g: #ffc83d; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 92%, 50% 70%, 21% 92%, 32% 57%, 2% 35%, 39% 35%); }
+.gem.k4 { --g: #b06bff; clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+.gem.k5 { --g: #ff8a3d; border-radius: 22%; }
+.gem.k6 { --g: #22d3d3; clip-path: polygon(50% 4%, 98% 92%, 2% 92%); }
+.gem.bomb { --g: #333; clip-path: circle(50%); box-shadow: none; }
+.gtile .special { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1em; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.solo-hud { position: absolute; left: 0; right: 0; top: 4px; text-align: center; color: #dfe6ff; font-weight: 800; pointer-events: none; z-index: 5; }
+/* Raster-Puzzles */
+.gtile.num { inset: auto; }
+.gtile.num::before { content: ''; position: absolute; inset: 5%; border-radius: 12%; background: var(--tc); z-index: -1; box-shadow: 0 3px 0 #0005; }
+.gtile.num { color: #1b2033; z-index: 1; }
+.gtile.pop { animation: genter .2s ease-out; }
+.mini-die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 1.7em; height: 1.7em; padding: .18em; border-radius: 22%; background: #fbfaf6; box-shadow: 0 3px 0 #b8b2a2; }
+.mini-die i { display: grid; place-items: center; }
+.mini-die i.p::after { content: ''; width: 70%; height: 70%; border-radius: 50%; background: #1b2033; }
+.gtile.die-tile .mini-die { width: 80%; height: 80%; font-size: inherit; }
+.next-die { display: inline-block; vertical-align: middle; }
+.next-die .mini-die, .next-die .gem { width: 1.7em; height: 1.7em; display: inline-grid; }
+.sb-target { position: absolute; display: grid; grid-template-columns: repeat(3, var(--ts)); grid-auto-rows: var(--ts); gap: 2px; padding: 4px; border-radius: 10px; background: #ffffff14; }
+.sb-target span { display: grid; place-items: center; }
+.sb-target em { position: absolute; left: 0; right: 0; bottom: -1.5em; text-align: center; font-style: normal; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.sb-board .gcell:nth-child(n) { }
+.gtile.sb-tile .gem { width: 88%; height: 88%; clip-path: none; border-radius: 16%; }
+.gtile.sb-tile.mid::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px #ffffff60; border-radius: 10%; }
+.br-tray { position: absolute; left: 0; right: 0; bottom: 0; height: 24%; display: flex; justify-content: space-around; align-items: center; }
+.br-tray.side { left: auto; top: 0; width: 32%; height: auto; flex-direction: column; }
+.br-piece { position: relative; padding: 6px; border-radius: 12px; border: 2px solid transparent; min-width: calc(var(--u) * 2); min-height: calc(var(--u) * 2); display: grid; place-items: center; }
+.br-piece.on { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 20%, transparent); }
+.br-shape { position: relative; }
+.br-shape span { position: absolute; width: var(--u); height: var(--u); display: grid; place-items: center; }
+.br-shape .gem, .gtile.block .gem { width: 92%; height: 92%; clip-path: none; border-radius: 18%; }
+.gtile.sym { font-size: 1.5em; }
+.solo-hud .q0 { font-size: 1.3em; filter: drop-shadow(0 0 8px #ffd84d); }
+.solo-hud .q1, .solo-hud .q2 { opacity: .6; }
+.next-label { font-size: 14px; color: var(--muted); }
+/* Gruppen-Puzzles */
+.hud-bar { display: inline-block; width: 40%; height: .6em; border-radius: 99px; background: #0007; vertical-align: middle; overflow: hidden; margin-left: .4em; }
+.hud-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffc83d, #ff4f6d); }
+.goal { display: inline-flex; align-items: center; gap: .15em; margin-left: .6em; }
+.goal .gem { width: 1.1em; height: 1.1em; display: inline-block; }
+.marble { display: grid; place-items: center; width: 84%; height: 84%; border-radius: 50%; color: #fff; font-weight: 900; text-shadow: 0 1px 2px #0008;
+  background: radial-gradient(circle at 35% 30%, #fffb 0 8%, var(--g) 40%, color-mix(in srgb, var(--g) 50%, #000)); box-shadow: 0 2px 4px #0008; }
+.marble.gray { --g: #8a93a8; }
+.marble.gray.cracked { background: radial-gradient(circle at 35% 30%, #fffb 0 8%, #b6bdcc 40%, #6a7286), repeating-linear-gradient(45deg, #0000 0 6px, #0004 6px 8px); }
+.next-marble { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: middle; }
+.next-marble .marble { width: 100%; height: 100%; font-size: .7em; }
+/* Match-3 */
+.stone { width: 90%; height: 90%; border-radius: 14%; background: linear-gradient(135deg, #9aa3b5, #5f677a); box-shadow: inset 0 -4px 0 #0004; }
+.stone.cracked { background: linear-gradient(135deg, #9aa3b5, #5f677a), repeating-linear-gradient(60deg, #0000 0 8px, #0005 8px 10px); background-blend-mode: multiply; }
+.sym-tile { width: 88%; height: 88%; border-radius: 18%; display: grid; place-items: center; font-size: 1.35em; background: color-mix(in srgb, var(--g) 35%, #1b2033); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--g) 70%, transparent); }
+.gtile.danger { filter: drop-shadow(0 0 6px #ff4f6d); }
+/* Stapel-Puzzles */
+.tblock { width: calc(100% - 4px); height: calc(100% - 4px); border-radius: 8px; background: linear-gradient(180deg, color-mix(in srgb, var(--g) 80%, #fff), var(--g) 40%, color-mix(in srgb, var(--g) 60%, #000)); box-shadow: inset 0 -4px 0 #0004, 0 2px 4px #0006; }
+.gtile.sel .tblock { box-shadow: 0 0 0 3px #ffd84d, 0 0 14px #ffd84d; }
+.pk-area, .mj-area { position: absolute; inset: 0; }
+.pk-tile, .mj-tile { position: absolute; display: grid; place-items: center; border-radius: 12%; background: linear-gradient(180deg, #fffdf6, #ece6d4); box-shadow: 2px 3px 0 #b9b09a, 3px 5px 6px #0007; transition: filter .15s, transform .12s; }
+.pk-tile.dim, .mj-tile.blocked { filter: brightness(.62); }
+.mj-tile.sel { transform: translateY(-4px); box-shadow: 0 0 0 3px #ffd84d, 0 0 16px #ffd84d, 2px 3px 0 #b9b09a; }
+.pk-tray { position: absolute; left: 4%; right: 4%; bottom: 4px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: #8a5a2b; box-shadow: inset 0 3px 8px #0006; }
+.pk-tray span { display: grid; place-items: center; border-radius: 8px; background: #0002; }
+.pk-tray span.full { background: #fffdf6; animation: pop .2s; }

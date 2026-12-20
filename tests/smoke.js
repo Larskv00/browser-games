@@ -152,6 +152,37 @@ const SHOTS = process.env.SHOTS || '';
   await page.click('.kw-cell[data-r="5"][data-c="3"]');
   check('Kippwürfel: Würfel gekippt', !!(await page.$('.kw-cell[data-r="5"][data-c="3"] .die')));
 
+  // Phase 4: Puzzles, je 2 Spieler, zufällige Tipps und Wischer, dann „Fertig“
+  const PUZZLES = ['verdoppler', 'wuerfelfusion', 'schiebebild', 'blockraster', 'symbolreihen', 'fruchtgruppen', 'wollknaeuel', 'kristallkette', 'murmelfall',
+    'bonbongarten', 'dreierkette', 'auftragsmatch', 'pharaonenschatz', 'schatzsuche', 'reihenschieber', 'steigflut', 'tempelbloecke', 'picknickkorb', 'mahjong'];
+  for (const id of PUZZLES) {
+    await setup(id, 2, []);
+    await page.waitForTimeout(400);
+    const z = '.zone[data-seat="0"]';
+    for (let k = 0; k < 20; k++) {
+      const cells = await page.$$(z + ' [data-r], ' + z + ' [data-t], ' + z + ' [data-p]');
+      if (!cells.length) break;
+      const bb = await cells[Math.floor(Math.random() * cells.length)].boundingBox().catch(() => null);
+      if (!bb) continue;
+      const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2;
+      await page.mouse.move(x, y); await page.mouse.down();
+      if (k % 3 === 0) await page.mouse.move(x + bb.width, y, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+    }
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '.png' });
+    for (const btn of await page.$$('[data-action="done"]')) await btn.click({ force: true }).catch(() => {});
+    check(id + ': spielbar und endet mit „Fertig“', await waitResult(5000));
+  }
+  // Verdoppler: Pfeiltaste schiebt die Steine
+  await setup('verdoppler', 1, []);
+  await page.waitForTimeout(300);
+  const before = await page.$$eval('.gtile', (ts) => ts.map((t) => t.dataset.r + ',' + t.dataset.c).sort().join(' '));
+  for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
+  await page.waitForTimeout(400);
+  const after = await page.$$eval('.gtile:not(.leave)', (ts) => ts.map((t) => t.dataset.r + ',' + t.dataset.c).sort().join(' '));
+  check('Verdoppler: Steine bewegen sich', before !== after && (await page.$$('.gtile:not(.leave)')).length >= 3);
+
   // Menschlicher Zug bei 31
   await setup('einunddreissig', 2, [1]);
   await page.waitForTimeout(1500);
