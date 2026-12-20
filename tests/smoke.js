@@ -95,8 +95,42 @@ const SHOTS = process.env.SHOTS || '';
   if (SHOTS) await page.screenshot({ path: SHOTS + '/flatterflug.png' });
   check('Flatterflug endet, wenn alle abgestürzt sind', await waitResult(15000));
 
+  // Phase 2: Patiencen (alle gleichzeitig), zufällige Tipps und dann „Fertig“
+  for (const id of ['solitaer', 'solitaer-tipp', 'teppich', 'golf', 'drei-tuerme', 'paare', 'elf']) {
+    await setup(id, 2, []);
+    await page.waitForTimeout(400);
+    for (let k = 0; k < 25; k++) {
+      const cs = await page.$$('.zone[data-seat="0"] [data-loc]');
+      if (!cs.length) break;
+      try { await cs[Math.floor(Math.random() * cs.length)].click({ timeout: 500, force: true }); } catch (e) { /* Karte schon weg */ }
+    }
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '.png' });
+    for (const btn of await page.$$('[data-action="done"]')) await btn.click({ force: true });
+    check(id + ': Karten liegen aus und Spiel endet mit „Fertig“', await waitResult(4000));
+  }
+  // Phase 2: Kartenspiele gegeneinander, Computer gegen Computer
+  for (const [id, n] of [['kartenkrieg', 4], ['kartenpiraten', 3], ['einunddreissig', 4], ['hawaii-31', 3], ['blackjack', 4], ['blackjack-duell', 4]]) {
+    await setup(id, n, Array.from({ length: n }, (_, i) => i));
+    await page.waitForTimeout(1500);
+    if (SHOTS) await page.screenshot({ path: SHOTS + '/' + id + '.png' });
+    check(id + ' (' + n + ' Computer) endet mit Ergebnis', await waitResult(240000));
+  }
+  // Menschlicher Zug bei 31
+  await setup('einunddreissig', 2, [1]);
+  await page.waitForTimeout(1500);
+  const humanTurn = await page.$('.bar[data-seat="0"].active');
+  if (humanTurn) {
+    await page.click('.td-mid .card[data-i="0"]');
+    await page.click('.bar[data-seat="0"] .hand .card[data-i="0"]');
+    await page.waitForTimeout(200);
+    check('31: Tausch wechselt den Zug', !(await page.$('.bar[data-seat="0"].active')));
+  }
+
   // Menü-Rückkehr
-  await page.click('[data-action="menu"]');
+  await setup('flatterflug', 1, []);
+  await page.waitForTimeout(6000);
+  await waitResult(10000);
+  await page.click('.result-panel:not(.flip) [data-action="menu"]');
   check('Zurück im Menü', (await page.$$('.tile')).length === ids.length);
 
   check('Keine JS-Fehler' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);

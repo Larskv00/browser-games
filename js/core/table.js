@@ -77,7 +77,7 @@
       el('header.menu-head',
         el('div.logo', el('span.logo-dot'), el('span', { text: 'Spieletisch' })),
         el('div.menu-actions', soundBtn, fsBtn)),
-      el('p.menu-sub', { text: 'Phase 1 · ' + games.length + ' Spiele · bis zu 4 Spieler an einem Bildschirm' }),
+      el('p.menu-sub', { text: games.length + ' Spiele · bis zu 4 Spieler an einem Bildschirm' }),
       grid));
   }
 
