@@ -104,4 +104,6 @@
   }
 
   window.Cards = { SUITS, LABEL, deck, red, label, name, cardEl, slotEl, place, registerSolo };
+  // Der Rahmen ist nicht kartenspezifisch: auch Puzzles nutzen ihn.
+  Table.registerSolo = registerSolo;
 })();

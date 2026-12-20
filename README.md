@@ -56,6 +56,34 @@ Patiencen spielen alle gleichzeitig mit demselben Blatt, jeder im eigenen Bereic
 
 Der Würfel-Baustein liegt in `js/core/dice.js`, der Karten-Baustein in `js/core/cards.js` (Deck, Kartengrafik in HTML/CSS, `Cards.registerSolo` für Patiencen).
 
+## Spiele (Phase 4: Raster-Puzzle)
+
+Alle Puzzles laufen für 1–4 Spieler gleichzeitig in eigenen Bereichen, mit gleichem Startbrett. Bedienung per Tippen, Wischen oder Ziehen, Spieler unten zusätzlich mit Pfeiltasten.
+
+| Spiel | Mechanik |
+|---|---|
+| Verdoppler | Zahlen schieben und verdoppeln |
+| Würfelfusion | Würfel legen, drei gleiche verschmelzen |
+| Schiebebild | Steine schieben, bis die Mitte der Vorlage gleicht |
+| Blockraster | Formen legen, volle Reihen und Spalten räumen |
+| Symbolreihen | Vorgegebene Symbole zu Dreierlinien setzen |
+| Fruchtgruppen | Gruppen antippen, Bonusleiste füllen |
+| Wollknäuel | Gruppen mit Levelzielen, große Gruppen werden Bomben |
+| Kristallkette | Gleiche Kristalle mit dem Finger verbinden |
+| Murmelfall | Zahlenmurmeln fallen lassen, Zahl passend zur Reihenlänge |
+| Bonbongarten | Klassisches Match 3 |
+| Dreierkette | Match 3 mit Bombe und Stern |
+| Auftragsmatch | Match 3 mit Aufträgen |
+| Pharaonenschatz | Match 3 mit wertvollen Symbolen |
+| Schatzsuche | Match 3, Steinblöcke freiräumen |
+| Reihenschieber | Ganze Reihen und Spalten verschieben |
+| Steigflut | Reihen steigen von unten, waagerecht tauschen |
+| Tempelblöcke | Blöcke seitlich schieben, Reihen füllen |
+| Picknickkorb | Drei gleiche sammeln, Korb mit 7 Plätzen |
+| Mahjong-Solitär | Mahjong-Solitär, lösbar gemischt |
+
+Der Raster-Baustein liegt in `js/core/grid.js` (Rasteransicht mit Animation, drehungssichere Eingabe, Wischen, Gruppen, Schwerkraft).
+
 ## Aufbau
 
 ```
@@ -65,6 +93,7 @@ js/core/util.js       Helfer: DOM, Zufall mit Startwert, Töne (WebAudio)
 js/core/table.js      Grundgerüst: Menü, Spielerwahl, Tisch-Layouts, Punkte, Ergebnis
 js/core/cards.js      Karten-Baustein: Deck, Kartengrafik, Rahmen für Patiencen
 js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
+js/core/grid.js       Raster-Baustein für Puzzles und Match 3
 js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
