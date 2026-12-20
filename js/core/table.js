@@ -90,9 +90,9 @@
     const d = document;
     if (!d.fullscreenElement && !d.webkitFullscreenElement) {
       const r = d.documentElement;
-      (r.requestFullscreen || r.webkitRequestFullscreen || (() => {})).call(r);
+      try { Promise.resolve((r.requestFullscreen || r.webkitRequestFullscreen || (() => {})).call(r)).catch(() => {}); } catch (e) { /* nicht erlaubt */ }
     } else {
-      (d.exitFullscreen || d.webkitExitFullscreen || (() => {})).call(d);
+      try { Promise.resolve((d.exitFullscreen || d.webkitExitFullscreen || (() => {})).call(d)).catch(() => {}); } catch (e) { /* nicht erlaubt */ }
     }
   }
 
