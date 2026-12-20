@@ -183,6 +183,116 @@ const SHOTS = process.env.SHOTS || '';
   const after = await page.$$eval('.gtile:not(.leave)', (ts) => ts.map((t) => t.dataset.r + ',' + t.dataset.c).sort().join(' '));
   check('Verdoppler: Steine bewegen sich', before !== after && (await page.$$('.gtile:not(.leave)')).length >= 3);
 
+  // Phase 5: Brettspiele, Computer gegen Computer
+  for (const [id, n] of [['muehle', 2], ['umdreher', 4], ['drehfuenf', 2], ['burgsturm', 3], ['geisterlabyrinth', 2]]) {
+    await setup(id, n, Array.from({ length: n }, (_, i) => i));
+    check(id + ' (' + n + ' Computer) endet mit Ergebnis', await waitResult(180000));
+  }
+  // Phase 5: Brettspiele, Bedienung
+  async function setup5(id, count, cpu) { await setup(id, count, cpu); await page.waitForTimeout(300); }
+  const activeSeat = () => page.$eval('.bar.active', (x) => x.dataset.seat);
+  const W = (ms) => page.waitForTimeout(ms);
+  let a;
+  // Mühle
+  await setup5('muehle', 2);
+  await page.click('.mu-spot[data-i="0"]'); await page.click('.mu-spot[data-i="9"]');
+  check('Mühle: zwei Steine gesetzt', (await page.$$('.mu-stone')).length === 2);
+
+  // Backgammon
+  await setup5('backgammon', 2);
+  a = await activeSeat();
+  await page.click('.bar[data-seat="' + a + '"] .bar-btn.go:not([hidden])');
+  await W(300);
+  let src = await page.$('.bg-point.src');
+  if (src) { await src.click(); await W(100); }
+  const tgt = await page.$('.bg-point.tgt .bg-hit');
+  if (tgt) { await tgt.click({ force: true }); await W(200); }
+  check('Backgammon: Stein gezogen (Zurück-Knopf sichtbar)', !!(await page.$('.bar[data-seat="' + a + '"] .bar-btn:not([hidden])')) && (await page.$$eval('.bar[data-seat="' + a + '"] .bar-btn:not([hidden])', (bs) => bs.some((x) => x.textContent === '↶'))));
+
+  // Laufspiele
+  for (const id of ['weltreise', 'parchis', 'sternenreise']) {
+    await setup5(id, 2);
+    let moved = false;
+    for (let k = 0; k < 12 && !moved; k++) {
+      a = await activeSeat();
+      const roll = await page.$('.bar[data-seat="' + a + '"] .bar-btn.go:not([hidden])');
+      if (roll) { await roll.click(); await W(700); }
+      const pawn = await page.$('.rc-pawn.movable, .sp-rocket.movable');
+      if (pawn) { const before = await page.$eval('.bsvg', (s) => s.innerHTML.length); await pawn.click(); await W(500); moved = true; }
+      else await W(900);
+    }
+    check(id + ': Figur gezogen', moved);
+  }
+  // Burgsturm
+  await setup5('burgsturm', 2);
+  a = await activeSeat();
+  await page.click('.bar[data-seat="' + a + '"] .bar-btn.go:not([hidden])'); await W(300);
+  const kn = await page.$('.sg-knight.movable'); if (kn) await kn.click(); await W(150);
+  const nd = await page.$('.sg-node.tgt'); if (nd) await nd.click(); await W(600);
+  check('Burgsturm: Ritter zieht ins Brett', (await page.$$eval('.sg-knight', (ks) => ks.filter((k) => k.dataset.k).length)) >= 1);
+
+  // Seeschlacht
+  await setup5('seeschlacht', 2);
+  const az = await page.$eval('.zone.active', (z) => z.dataset.seat);
+  const other = az === '0' ? '1' : '0';
+  await page.click('.zone[data-seat="' + other + '"] .ss-cell[data-r="3"][data-c="3"]');
+  await W(200);
+  check('Seeschlacht: Schuss markiert', (await page.$$('.zone[data-seat="' + other + '"] .ss-cell.miss, .zone[data-seat="' + other + '"] .ss-cell.hit')).length >= 1);
+
+  // Umdreher
+  await setup5('umdreher', 3);
+  await page.click('.rv-cell.hint');
+  check('Umdreher: Stein gesetzt', (await page.$$('.rv-disc')).length === 10);
+
+  // Drehfünf
+  await setup5('drehfuenf', 2);
+  a = await activeSeat();
+  await page.click('.pg-cell[data-i="7"]'); await W(100);
+  await page.click('.pg-rot.cw[data-q="3"]'); await W(700);
+  check('Drehfünf: gesetzt, gedreht, Zug gewechselt', (await activeSeat()) !== a && (await page.$$('.pg-ball')).length === 1);
+
+  // Kugelstoß
+  await setup5('kugelstoss', 2);
+  await page.click('.ab-ball[data-k="-1,2"]'); await W(100);
+  const t2 = await page.$('.ab-tgt'); if (t2) await t2.click(); await W(200);
+  check('Kugelstoß: Kugel gezogen', (await activeSeat()) === '1');
+
+  // Geisterlabyrinth
+  await setup5('geisterlabyrinth', 2);
+  a = await activeSeat();
+  await page.click('.bar[data-seat="' + a + '"] .lb-spare'); await W(100);
+  await page.click('.lb-arrow[data-slot="0"]'); await W(200);
+  await page.click('.lb-reach', { force: true }); await W(300);
+  check('Geisterlabyrinth: geschoben und gezogen', (await activeSeat()) !== a);
+
+  // Schafmarkt
+  await setup5('schafmarkt', 2);
+  await page.click('.bar[data-seat="0"] .sm-coin[data-c="5"]');
+  await page.click('.bar[data-seat="1"] .sm-coin[data-c="7"]');
+  await W(800);
+  check('Schafmarkt: Gebote aufgedeckt', (await page.$$('.sm-bid')).length === 2);
+
+  // Kolonien
+  await setup5('kolonien', 2);
+  a = await activeSeat();
+  const color = await page.$eval('.bar.active', (b) => getComputedStyle(b).getPropertyValue('--pc').trim());
+  const cells = await page.$$('.ko-cell:not(.dim)');
+  let attacked = false;
+  for (const c of cells) {
+    const fill = await c.evaluate((e) => e.style.fill);
+    const rgb = await page.evaluate((hex) => { const d = document.createElement('div'); d.style.color = hex; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v; }, color);
+    if (fill !== rgb) continue;
+    await c.click({ force: true }); await W(80);
+    const t = await page.$('.ko-cell.tgt');
+    if (t) { await t.click({ force: true }); attacked = true; break; }
+    await c.click({ force: true });
+  }
+  await W(300);
+  check('Kolonien: Angriff ausgeführt', attacked);
+  await page.click('.bar.active .bar-btn.go'); await W(300);
+  check('Kolonien: Zug beendet', (await activeSeat()) !== a);
+
+
   // Menschlicher Zug bei 31
   await setup('einunddreissig', 2, [1]);
   await page.waitForTimeout(1500);
