@@ -10,7 +10,7 @@ Browser-Nachbau eines Kneipen-Spieletischs für den privaten Gebrauch: viele kle
 
 Im Menü oben rechts gibt es Vollbild und Ton an/aus. Ein Spiel lässt sich direkt über die Adresse öffnen, z. B. `index.html#farbflut`.
 
-## Spiele (Phase 1)
+## Spiele (Phase 1: Grundgerüst und schnelle Spiele)
 
 | Spiel | Vorbild-Mechanik | Spieler | Layout |
 |---|---|---|---|
@@ -22,6 +22,40 @@ Im Menü oben rechts gibt es Vollbild und Ton an/aus. Ein Spiel lässt sich dire
 | Farbjagd | Cubex (eigene Farbe schnell antippen), 60 s | 1–4 | eigene Bereiche |
 | Flatterflug | Jumpybird (tippen zum Flattern) | 1–4 | eigene Bereiche |
 
+## Spiele (Phase 2: Karten)
+
+Patiencen spielen alle gleichzeitig mit demselben Blatt, jeder im eigenen Bereich. Wer fertig ist, tippt auf „Fertig“.
+
+| Spiel | Vorbild-Mechanik | Spieler | Layout |
+|---|---|---|---|
+| Solitär | Solitaire (Klondike, Karte und dann Ziel antippen) | 1–4 | eigene Bereiche |
+| Solitär Tipp | Solitaire Fun (Karte springt selbst) | 1–4 | eigene Bereiche |
+| Teppich | Carpet | 1–4 | eigene Bereiche |
+| Golf-Patience | Golf Solitaire, Space Towers | 1–4 | eigene Bereiche |
+| Drei Türme | Magic Towers (Türme, Serien- und Tempo-Bonus) | 1–4 | eigene Bereiche |
+| Paare | Two of a kind | 1–4 | eigene Bereiche |
+| Elf | Eleven | 1–4 | eigene Bereiche |
+| Kartenkrieg | Card War | 2–4, Computer möglich | gemeinsamer Tisch |
+| Kartenpiraten | Card Pirates (Echtzeit, eins höher oder tiefer) | 2–4, Computer möglich | gemeinsamer Tisch |
+| 31 | Swimming / Schwimmen | 2–4, Computer möglich | gemeinsamer Tisch |
+| Hawaii-31 | Swimming Hawaii (drei Asse beenden die Runde) | 2–4, Computer möglich | gemeinsamer Tisch |
+| Black Jack | Black Jack gegen die Bank | 1–4, Computer möglich | gemeinsamer Tisch |
+| Black-Jack-Duell | Black Jack (Battle) mit Setzrunde | 2–4, Computer möglich | gemeinsamer Tisch |
+
+## Spiele (Phase 3: Würfel)
+
+| Spiel | Vorbild-Mechanik | Spieler | Layout |
+|---|---|---|---|
+| Würfelblock | Kniffel (5 Würfel, 13 Felder) | 1–4, alle gleichzeitig | eigene Bereiche |
+| Würfelblock Turbo | Knuffel (25 s pro Zug) | 1–4, alle gleichzeitig | eigene Bereiche |
+| Symbolwürfel | Pick Up (Symbole, max. 2 halten, Zeitbonus) | 1–4, alle gleichzeitig | eigene Bereiche |
+| Würfelflitzer | Crazy Dice (Plättchen passend zu den Würfeln umdrehen, Stern als Joker) | 1–4 | eigene Bereiche |
+| Bluff-Würfel | Liars Dice (verdeckt bieten oder anzweifeln, Einsen sind Joker) | 2–4, Computer möglich | gemeinsamer Tisch |
+| Gipfelsturm | Cant Stop (Push-your-luck, Spalten 2–12) | 2–4, Computer möglich | gemeinsamer Tisch |
+| Kippwürfel | Cublino (Würfel kippen, Kämpfe, gegnerische Grundlinie erreichen) | 2, Computer möglich | gemeinsamer Tisch |
+
+Der Würfel-Baustein liegt in `js/core/dice.js`, der Karten-Baustein in `js/core/cards.js` (Deck, Kartengrafik in HTML/CSS, `Cards.registerSolo` für Patiencen).
+
 ## Aufbau
 
 ```
@@ -29,6 +63,8 @@ index.html            lädt alles (klassische Skripte, kein Build)
 css/style.css         Gestaltung für Menü, Tisch und alle Spiele
 js/core/util.js       Helfer: DOM, Zufall mit Startwert, Töne (WebAudio)
 js/core/table.js      Grundgerüst: Menü, Spielerwahl, Tisch-Layouts, Punkte, Ergebnis
+js/core/cards.js      Karten-Baustein: Deck, Kartengrafik, Rahmen für Patiencen
+js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
 js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
