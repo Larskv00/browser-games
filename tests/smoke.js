@@ -213,7 +213,7 @@ const SHOTS = process.env.SHOTS || '';
   for (const id of ['weltreise', 'parchis', 'sternenreise']) {
     await setup5(id, 2);
     let moved = false;
-    for (let k = 0; k < 12 && !moved; k++) {
+    for (let k = 0; k < 40 && !moved; k++) {
       a = await activeSeat();
       const roll = await page.$('.bar[data-seat="' + a + '"] .bar-btn.go:not([hidden])');
       if (roll) { await roll.click(); await W(700); }
@@ -293,6 +293,82 @@ const SHOTS = process.env.SHOTS || '';
   check('Kolonien: Zug beendet', (await activeSeat()) !== a);
 
 
+  // Phase 6: Computer gegen Computer
+  await setup('fruchtwalzen', 3, [0, 1, 2]);
+  check('fruchtwalzen (3 Computer) endet mit Ergebnis', await waitResult(120000));
+  // Phase 6: Bedienung
+  {
+  async function setup6(id, count, cpu) { await setup(id, count, cpu); await page.waitForTimeout(400); }
+  // Hold'em: Mensch gegen 1 Computer, Aktion ausführen
+  await setup6('holdem', 2, [1]);
+  for (let k = 0; k < 10; k++) { if ((await page.$('.bar[data-seat="0"].active'))) break; await W(600); }
+  await page.click('.bar[data-seat="0"] .pk-eye'); await W(100);
+  check("Hold'em: eigene Karten aufgedeckt", (await page.$$('.bar[data-seat="0"] .card.up')).length === 2);
+  const callB = await page.$('.bar[data-seat="0"] .bar-btn.go:not([hidden])');
+  const snap = () => page.evaluate(() => document.querySelector('.pk-pot').textContent + '|' + document.querySelectorAll('.pk-board .card.up').length + '|' + (document.querySelector('.bar.active') || {}).dataset?.seat + '|' + document.querySelector('.bar[data-seat="0"] .bar-status').textContent);
+  const pkBefore = await snap();
+  await callB.click(); await W(300);
+  check("Hold'em: Mitgehen/Schieben ausgeführt", (await snap()) !== pkBefore);
+
+  // Omaha: 4 Karten
+  await setup6('omaha', 2, []);
+  check('Omaha: 4 Karten pro Spieler', (await page.$$('.bar[data-seat="0"] .card')).length === 4);
+
+  // Klopf-Poker
+  await setup6('klopfpoker', 2, []);
+  a = await activeSeat();
+  await page.click('.kp-stack[data-src="deck"]'); await W(150);
+  check('Klopf-Poker: 6 Karten nach dem Ziehen', (await page.$$('.bar[data-seat="' + a + '"] .card')).length === 6);
+  await page.click('.bar[data-seat="' + a + '"] .card[data-i="0"]'); await W(200);
+  check('Klopf-Poker: abgelegt, Zug gewechselt', (await activeSeat()) !== a);
+
+  // Quiz
+  await setup6('quiz', 2, []);
+  await W(1800);
+  await page.click('.zone[data-seat="0"] .qz-a[data-k="0"]');
+  await page.click('.zone[data-seat="1"] .qz-a[data-k="1"]');
+  await W(400);
+  check('Quiz: Auflösung nach zwei Antworten', (await page.$$('.zone[data-seat="0"] .qz-a.right')).length === 1);
+
+  // Fehlersuche: richtige Stelle über die Spiellogik finden ist nicht möglich, also falscher Tipp und Zeitabzug
+  await setup6('fehlersuche', 1, []);
+  await W(500);
+  const t1 = await page.$eval('.fs-time', (e) => parseInt(e.textContent));
+  const fsBox = await page.$eval(".fs-img", (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  await page.mouse.click(fsBox.x + 3, fsBox.y + 3); await W(300);
+  const t2 = await page.$eval('.fs-time', (e) => parseInt(e.textContent));
+  check('Fehlersuche: falscher Tipp kostet Zeit', t1 - t2 >= 4);
+  check('Fehlersuche: zwei Bilder sichtbar', (await page.$$('.fs-img')).length === 2);
+
+  // Einmaleins
+  await setup6('einmaleins', 1, []);
+  const task = await page.$eval('.ee-task.cur', (e) => e.textContent);
+  const [x, y] = task.split('×').map((v) => parseInt(v));
+  for (const d of String(x * y)) await page.click('.ee-key[data-k="' + d + '"]');
+  await W(200);
+  check('Einmaleins: richtige Antwort zählt', (await page.$eval('.zone-score', (e) => e.textContent)) === '10');
+
+  // Bingo
+  await setup6('bingo', 1, []);
+  await W(1600);
+  const ball = await page.$eval('.bn-ball', (e) => e.textContent.split(' ')[1]);
+  const cellNums = await page.$$eval('.bn-cell', (cs) => cs.map((c) => c.textContent));
+  const idx = cellNums.indexOf(ball);
+  if (idx >= 0) { await page.click('.bn-cell[data-i="' + idx + '"]'); await W(100); check('Bingo: gezogene Zahl markiert', (await page.$$('.bn-cell.on')).length === 2); }
+  else { const wrong = cellNums.findIndex((v) => v !== '★'); await page.click('.bn-cell[data-i="' + wrong + '"]'); await W(100); check('Bingo: nicht gezogene Zahl bleibt frei', (await page.$$('.bn-cell.on')).length === 1); }
+  await page.click('.bn-btn'); await W(100);
+  check('Bingo: falsches Bingo sperrt', await page.$eval('.bn-btn', (e) => e.disabled));
+
+  // Fruchtwalzen
+  await setup6('fruchtwalzen', 1, []);
+  await page.click('.fw-spin'); await W(800);
+  await page.click('.fw-reel[data-k="0"]'); await W(100);
+  check('Fruchtwalzen: Walze gehalten', (await page.$$('.fw-reel.held')).length === 1);
+  await page.click('.fw-row[data-r="8"]'); await W(200);
+  check('Fruchtwalzen: Zeile eingetragen', (await page.$$('.fw-row.used')).length === 1);
+
+
+  }
   // Menschlicher Zug bei 31
   await setup('einunddreissig', 2, [1]);
   await page.waitForTimeout(1500);

@@ -104,6 +104,21 @@ Der Raster-Baustein liegt in `js/core/grid.js` (Rasteransicht mit Animation, dre
 
 Der Brett-Baustein liegt in `js/core/board.js` (SVG-Helfer, Würfelreihe).
 
+## Spiele (Phase 6: Poker und Inhaltsspiele)
+
+| Spiel | Mechanik | Spieler |
+|---|---|---|
+| Texas Hold'em | No Limit, 30 s pro Zug, Nebentöpfe, steigende Blinds, 15 Hände | 2–4, Computer möglich |
+| Omaha | Wie Hold'em, 4 Karten, genau 2 davon nutzen | 2–4, Computer möglich |
+| Klopf-Poker | Karten tauschen, klopfen, schwächste Pokerhand verliert ein Leben | 2–4, Computer möglich |
+| Quiz | 18 Fragen in 3 Stufen, ab Stufe 2 Kategorie wählen, eigener Fragenkatalog | 1–4, Computer möglich |
+| Fehlersuche | 5 Unterschiede in selbst erzeugten Bildpaaren, Fehler kosten Zeit | 1–4 |
+| Professor Eule | Einmaleins, 10 Runden mit je 3 Aufgaben | 1–4, Computer möglich |
+| Bingo | Eigene Karte, gezogene Zahlen markieren, Bingo rufen | 1–4, Computer möglich |
+| Fruchtwalzen | 5 Walzen, halten, Kombinationen eintragen, 🔥 als Joker | 1–4, Computer möglich |
+
+Der Poker-Baustein liegt in `js/core/poker.js` (Handbewertung, Omaha-Regel, Nebentöpfe, Gewinnchance per Simulation). Die Quizfragen stehen in `js/games/quiz-fragen.js` und lassen sich dort erweitern.
+
 ## Aufbau
 
 ```
@@ -115,6 +130,7 @@ js/core/cards.js      Karten-Baustein: Deck, Kartengrafik, Rahmen für Patiencen
 js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
 js/core/grid.js       Raster-Baustein für Puzzles und Match 3
 js/core/board.js      Brett-Baustein: SVG-Helfer für Brettspiele
+js/core/poker.js      Poker-Baustein: Handbewertung und Töpfe
 js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
