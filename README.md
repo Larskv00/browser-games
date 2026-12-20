@@ -84,6 +84,26 @@ Alle Puzzles laufen für 1–4 Spieler gleichzeitig in eigenen Bereichen, mit gl
 
 Der Raster-Baustein liegt in `js/core/grid.js` (Rasteransicht mit Animation, drehungssichere Eingabe, Wischen, Gruppen, Schwerkraft).
 
+## Spiele (Phase 5: Brettspiele)
+
+| Spiel | Mechanik | Spieler |
+|---|---|---|
+| Mühle | Setzen, ziehen, springen, Mühlen schlagen | 2, Computer möglich |
+| Backgammon | Mit Verdopplungswürfel, Gammon und Backgammon | 2, Computer möglich |
+| Parchís | Zwei Würfel, mit 5 raus, Schlagen gibt 20 Felder, Sperren | 2–4, Computer möglich |
+| Weltreise | Mit 6 raus, schlagen, vier Figuren heimbringen | 2–4, Computer möglich |
+| Sternenreise | Eine Runde ums Brett mit Ereignisfeldern, zwei Raketen | 2–4, Computer möglich |
+| Burgsturm | Zur Burg in der Mitte laufen, Blocker versetzen, schlagen | 2–4, Computer möglich |
+| Seeschlacht | Schiffe versenken mit mehreren Flotten | 2–4, Computer möglich (eigene Bereiche) |
+| Umdreher | Reversi für 2–4 Spieler | 2–4, Computer möglich |
+| Drehfünf | Kugel setzen, Teilbrett drehen, fünf in einer Reihe | 2–4, Computer möglich |
+| Kugelstoß | 1–3 Kugeln schieben, 3 gegnerische vom Brett stoßen | 2–3, Computer möglich |
+| Geisterlabyrinth | Gangkarten einschieben, Schätze erreichen | 2–4, Computer möglich |
+| Schafmarkt | Verdeckt mit Münzen bieten, Füchse an das niedrigste Gebot | 2–4, Computer möglich |
+| Kolonien | Länder mit Würfeln angreifen, Nachschub je verbundenem Gebiet | 2–4, Computer möglich |
+
+Der Brett-Baustein liegt in `js/core/board.js` (SVG-Helfer, Würfelreihe).
+
 ## Aufbau
 
 ```
@@ -94,6 +114,7 @@ js/core/table.js      Grundgerüst: Menü, Spielerwahl, Tisch-Layouts, Punkte, E
 js/core/cards.js      Karten-Baustein: Deck, Kartengrafik, Rahmen für Patiencen
 js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
 js/core/grid.js       Raster-Baustein für Puzzles und Match 3
+js/core/board.js      Brett-Baustein: SVG-Helfer für Brettspiele
 js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
