@@ -119,6 +119,23 @@ Der Brett-Baustein liegt in `js/core/board.js` (SVG-Helfer, Würfelreihe).
 
 Der Poker-Baustein liegt in `js/core/poker.js` (Handbewertung, Omaha-Regel, Nebentöpfe, Gewinnchance per Simulation). Die Quizfragen stehen in `js/games/quiz-fragen.js` und lassen sich dort erweitern.
 
+## Spiele (Phase 7: Echtzeit und Physik)
+
+| Spiel | Mechanik | Spieler |
+|---|---|---|
+| Schlangenduell | Schlangen mit Spur lenken, Lücken, Extras ⚡ 🐢 👻 🧹, 5 Runden | 2–4, Computer möglich |
+| Reaktor | Regel der Runde erkennen und als Erster drücken, Fehldruck kostet | 2–4, Computer möglich |
+| Doppelblick | Gemeinsames Symbol zweier Karten finden (57 Karten, je 8 Symbole) | 1–4, Computer möglich |
+| Laserhockey | Air-Hockey mit Ziehen, ein Tor pro Spielerseite, bis 7 Tore | 2–4, Computer möglich |
+| Billard | 8 Ball mit Kugelphysik, Zielen per Schleuder-Ziehen, Fouls | 2, Computer möglich |
+| Kanonenboote | Boote lenken und schießen, Inseln, 3 Leben | 2–4, Computer möglich |
+| Sphero | Zahlenkugeln an kreisende Masse schießen, 3 gleiche verschmelzen | 1–4, Computer möglich |
+| Blasen 2048 | Bubble Shooter mit Zahlen, gleiche verschmelzen bis 2048 | 1–4, Computer möglich |
+| Bollwerk | Echtzeit-Strategie: Truppen, Türme, Kaserne, Endboss nach 5 Minuten | 2–4, Computer möglich |
+| Küstenrennen | Autorennen von oben, 3 Strecken, 3 Runden | 1–4, Computer möglich |
+
+Der Arena-Baustein in `js/core/arena.js` stellt ein Canvas mit festen Weltkoordinaten, Halteknöpfe für mehrere Finger gleichzeitig und Tastatur-Abfrage bereit. Tastatur am Rechner: Spieler 1 lenkt mit den Pfeiltasten, Spieler 2 mit A/D (und W/S).
+
 ## Aufbau
 
 ```
@@ -131,6 +148,7 @@ js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
 js/core/grid.js       Raster-Baustein für Puzzles und Match 3
 js/core/board.js      Brett-Baustein: SVG-Helfer für Brettspiele
 js/core/poker.js      Poker-Baustein: Handbewertung und Töpfe
+js/core/arena.js      Arena-Baustein: Canvas, Halteknöpfe, Tastatur
 js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
