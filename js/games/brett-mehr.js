@@ -578,6 +578,7 @@
           const id = +p.dataset.t;
           const o = owner[id];
           p.setAttribute('fill', Kit.tex(svg, 'rock', 9, Art.css(ctx.players[o].color, 0.62)));
+          p.dataset.o = o;
           p.classList.toggle('sel', id === sel);
           p.classList.toggle('tgt', targets.has(id));
           p.classList.toggle('dim', o === turn && dice[id] < 2 && !ctx.players[turn].cpu);

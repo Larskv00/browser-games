@@ -8,7 +8,7 @@ Browser-Nachbau eines Kneipen-Spieletischs für den privaten Gebrauch: viele kle
 - **Mit lokalem Server:** `python3 -m http.server 8765` und dann <http://localhost:8765> öffnen.
 - **Eine Datei zum Weitergeben:** `python3 tools/bundle.py` erzeugt `dist/spieletisch.html` mit allem drin.
 
-Im Menü oben rechts gibt es Vollbild und Ton an/aus. Ein Spiel lässt sich direkt über die Adresse öffnen, z. B. `index.html#farbflut`.
+Im Menü oben rechts gibt es Vollbild und Ton an/aus, unten lassen sich die Spiele nach Kategorie, Spielerzahl und Name ordnen. Ein Spiel lässt sich direkt über die Adresse öffnen, z. B. `index.html#farbflut`.
 
 ## Spiele (Phase 1: Grundgerüst und schnelle Spiele)
 
@@ -140,24 +140,50 @@ Der Arena-Baustein in `js/core/arena.js` stellt ein Canvas mit festen Weltkoordi
 
 ```
 index.html            lädt alles (klassische Skripte, kein Build)
-css/style.css         Gestaltung für Menü, Tisch und alle Spiele
+css/style.css         Grundgestaltung für Tisch und Spiele
+css/look.css          Materialien, Bretter, Karten, Steine (Aussehen nach dem Vorbild des Originaltischs)
+css/menu.css          Spielauswahl und Spielerwahl
+css/fonts.css         neun eingebettete freie Schriften für Logos und Zahlen
 js/core/util.js       Helfer: DOM, Zufall mit Startwert, Töne (WebAudio)
-js/core/table.js      Grundgerüst: Menü, Spielerwahl, Tisch-Layouts, Punkte, Ergebnis
+js/core/menu.js       Spielauswahl (Titelbilder, Tipps, Kategorien) und Spielerwahl
+js/core/table.js      Grundgerüst: Tisch-Layouts, Punkte, Ergebnis
 js/core/cards.js      Karten-Baustein: Deck, Kartengrafik, Rahmen für Patiencen
 js/core/dice.js       Würfel-Baustein: Würfelgrafik mit Augen oder Symbolen
 js/core/grid.js       Raster-Baustein für Puzzles und Match 3
 js/core/board.js      Brett-Baustein: SVG-Helfer für Brettspiele
 js/core/poker.js      Poker-Baustein: Handbewertung und Töpfe
 js/core/arena.js      Arena-Baustein: Canvas, Halteknöpfe, Tastatur
-js/games/*.js         ein Spiel pro Datei, meldet sich mit Table.register({...}) an
+js/art/*.js           alle Zeichnungen, siehe unten
+js/games/*.js         die Spiele, jedes meldet sich mit Table.register({...}) an
+img/covers/*.webp     Titelbilder, gemalt mit tools/covers.js
+assets/fonts/         Schriftdateien mit ihren Lizenzen
 tests/smoke.js        Browser-Test mit Playwright
 tools/bundle.py       packt alles in eine HTML-Datei
+tools/covers.js       malt die Titelbilder neu (braucht Playwright)
 ```
+
+### Grafik
+
+Alles ist selbst gezeichnet, es gibt keine Bilder oder Logos vom Original. Die Oberflächen (Holz, Filz, Stein, Leder, Metall, Sand, Wasser …) entstehen beim Laden aus Rauschen und Verläufen.
+
+| Datei | Inhalt |
+|---|---|
+| `textures.js` | gemalte Oberflächen, als CSS-Variable `--tex-<name>` oder auf dem Canvas |
+| `themes.js` | je Spiel: Material der Anzeigen, Rahmen, Logo, Kartenrücken, Kategorien |
+| `scenes.js` | je Spiel die Kulisse hinter dem Spielfeld |
+| `symbols.js` | rund 200 Figuren und Spielsteine als SVG, `Sym.h('anker')` |
+| `letters.js` | Schriftzüge für die Logos |
+| `faces.js`, `mahjong.js` | Kartenbilder und Mahjong-Steine |
+| `kit.js`, `paint.js` | Bausteine für Brettspiele (SVG) und Echtzeitspiele (Canvas) |
+
+Neues Spiel oder geändertes Logo: Eintrag in `themes.js` und `scenes.js`, Zeile in `tools/covers.js`, dann `node tools/covers.js mein-spiel`.
+
+Die Schriften Lilita One, Bangers, Black Ops One, Orbitron, Pirata One, Cinzel Decorative, Creepster, Rye und Uncial Antiqua stehen unter der SIL Open Font License 1.1. Die Lizenztexte liegen in `assets/fonts/`.
 
 ### Tisch-Layouts
 
 - `layout: 'board'` – ein gemeinsames Spielfeld in der Mitte (`ctx.center`), jede Person hat eine eigene Leiste an ihrer Tischseite (`ctx.bars[i]`), zu ihr gedreht. Reihenfolge der Sitze: unten, links, oben, rechts.
-- `layout: 'zones'` – jede Person bekommt einen eigenen Bereich (`ctx.zones[i].body`), die oberen Bereiche sind um 180° gedreht. Gut für Spiele, bei denen alle gleichzeitig spielen.
+- `layout: 'zones'` – jede Person bekommt einen eigenen Bereich (`ctx.zones[i].body`), jeder zu seiner Tischseite gedreht. Auf breiten Bildschirmen sitzen zwei in der Mitte und je einer links und rechts. Gut für Spiele, bei denen alle gleichzeitig spielen.
 
 Alle Eingaben laufen über Pointer Events (`ctx.tap`), so können mehrere Finger gleichzeitig tippen.
 
@@ -187,4 +213,4 @@ npm i -D playwright   # falls noch nicht vorhanden
 node tests/smoke.js
 ```
 
-Der Test spielt die Rundenspiele Computer gegen Computer bis zum Ende, prüft Eingaben in allen Spielen und meldet JavaScript-Fehler.
+Der Test spielt die Rundenspiele Computer gegen Computer bis zum Ende, prüft Eingaben in allen Spielen und meldet JavaScript-Fehler. Er arbeitet in mehreren Fenstern gleichzeitig. Nur bestimmte Spiele prüfen: `node tests/smoke.js http://localhost:8765/ quiz,billard`.

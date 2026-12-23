@@ -375,7 +375,7 @@
       if (wa !== wb) return wb - wa;
       return scores[b] - scores[a];
     });
-    const title = winners.length === 0 ? 'Unentschieden!'
+    const title = players.length === 1 ? 'Runde beendet' : winners.length === 0 ? 'Unentschieden!'
       : winners.length === 1 ? players[winners[0]].name + ' gewinnt!'
         : (winners.length === players.length ? 'Unentschieden!' : winners.map((i) => players[i].name).join(' & ') + ' gewinnen!');
     U.sound('win');
