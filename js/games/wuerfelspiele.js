@@ -124,7 +124,7 @@
 
       const ui = ctx.players.map((p, pi) => {
         const hand = el('div.bl-hand');
-        const peek = el('button.bar-btn', { text: '👁', title: 'Gedrückt halten zum Ansehen' });
+        const peek = el('button.bar-btn', { html: Sym.h('auge'), title: 'Gedrückt halten zum Ansehen' });
         const qm = el('button.bar-btn', { text: '−' }), qp = el('button.bar-btn', { text: '+' }), qv = el('b.bl-q');
         const fm = el('button.bar-btn', { text: '−' }), fp = el('button.bar-btn', { text: '+' }), fv = el('span.bl-f');
         const go = el('button.bar-btn.go', { text: 'Bieten' });
@@ -211,7 +211,7 @@
         ctx.players.forEach((p, i) => {
           const u = ui[i];
           const showDice = peeking[i] || reveal;
-          u.hand.replaceChildren(...(alive(i) ? (showDice ? dice[i].map((v) => D.dieEl(v, { color: p.color })) : [el('span.chips', { text: count[i] + ' 🎲' })]) : [el('span.chips', { text: 'raus' })]));
+          u.hand.replaceChildren(...(alive(i) ? (showDice ? dice[i].map((v) => D.dieEl(v, { color: p.color })) : [el('span.chips', { rich: count[i] + ' 🎲' })]) : [el('span.chips', { text: 'raus' })]));
           const mine = turn === i && !p.cpu && !reveal;
           [u.qm, u.qp, u.fm, u.fp, u.go].forEach((b) => { b.disabled = !mine; });
           u.doubt.disabled = !mine || !bid;

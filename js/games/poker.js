@@ -37,14 +37,15 @@
 
       const ui = ctx.players.map((p, pi) => {
         const hand = el('div.hand.pk-hand');
-        const eye = el('button.bar-btn.pk-eye', { text: '👁' });
+        const eye = el('button.bar-btn.pk-eye', { html: Sym.h('auge') });
         const fold = el('button.bar-btn', { text: 'Passen' });
         const call = el('button.bar-btn.go', { text: 'Schieben' });
         const minus = el('button.bar-btn', { text: '−' }), plus = el('button.bar-btn', { text: '+' }), amt = el('b.pk-amt');
         const raise = el('button.bar-btn', { text: 'Setzen' });
         const all = el('button.bar-btn', { text: 'All-in' });
         const pick = el('span.bl-pick', minus, amt, plus);
-        ctx.bars[pi].controls.append(hand, eye, fold, call, pick, raise, all);
+        const acts = el('div.pk-acts', fold, call, pick, raise, all);
+        ctx.bars[pi].controls.append(hand, eye, acts);
         const mine = () => !p.cpu && !busy && phase === 'bet' && toAct === pi;
         ctx.tap(eye, () => { if (!p.cpu) { eyes[pi] = !eyes[pi]; render(); } });
         ctx.tap(fold, () => { if (mine()) act(pi, 'fold'); });
@@ -332,8 +333,8 @@
       });
       const ui = ctx.players.map((p, pi) => {
         const hand = el('div.hand.pk-hand');
-        const eye = el('button.bar-btn.pk-eye', { text: '👁' });
-        const knock = el('button.bar-btn.go', { text: 'Klopfen ✊' });
+        const eye = el('button.bar-btn.pk-eye', { html: Sym.h('auge') });
+        const knock = el('button.bar-btn.go', { rich: 'Klopfen ✊' });
         ctx.bars[pi].controls.append(hand, eye, knock);
         ctx.tap(eye, () => { if (!p.cpu) { eyes[pi] = !eyes[pi]; render(); } });
         ctx.tap(knock, () => { if (!p.cpu && !busy && turn === pi && phase === 'draw' && canKnock()) doKnock(); });

@@ -358,7 +358,7 @@
         const cs = v.layout(N, N, W, H * 0.82, 0.05);
         v.board.style.top = (H * 0.18 + parseFloat(v.board.style.top)) + 'px';
         hud.style.fontSize = Math.min(cs * 0.55, H * 0.11) + 'px';
-        hud.innerHTML = queue.map((k, i) => '<span class="q' + i + '">' + SYM[k] + '</span>').join(' ');
+        hud.innerHTML = queue.map((k, i) => '<span class="q' + i + '">' + Sym.h(SYM[k]) + '</span>').join(' ');
         const items = [];
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c]) items.push({ id: g[r][c].id, r, c, text: SYM[g[r][c].k], cls: 'sym' });
         v.sync(items);

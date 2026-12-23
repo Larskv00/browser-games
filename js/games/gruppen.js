@@ -59,7 +59,7 @@
       const items = [];
       for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) {
         const t = g[r][c];
-        if (t) items.push({ id: t.id, r, c, html: t.bomb ? '<span class="gem bomb"></span><span class="special">💥</span>' : G.gemHtml(t.k), from: newIds.has(t.id) ? { r: -1, c } : null });
+        if (t) items.push({ id: t.id, r, c, html: t.bomb ? '<span class="gem bomb"></span><span class="special">' + Sym.h('💣') + '</span>' : G.gemHtml(t.k), from: newIds.has(t.id) ? { r: -1, c } : null });
       }
       newIds = new Set();
       v.sync(items);
@@ -215,7 +215,7 @@
         const items = [];
         for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) {
           const t = g[r][c];
-          if (t) items.push({ id: t.id, r, c, html: G.gemHtml(t.k) + (t.bomb ? '<span class="special">✸</span>' : ''), cls: inPath.has(r + ',' + c) ? 'sel' : '', from: newIds.has(t.id) ? { r: -1, c } : null });
+          if (t) items.push({ id: t.id, r, c, html: G.gemHtml(t.k) + (t.bomb ? '<span class="special">' + Sym.h('💣') + '</span>' : ''), cls: inPath.has(r + ',' + c) ? 'sel' : '', from: newIds.has(t.id) ? { r: -1, c } : null });
         }
         newIds = new Set();
         v.sync(items);

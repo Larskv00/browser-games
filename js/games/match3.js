@@ -222,9 +222,9 @@
         if (!t) continue;
         let html;
         if (t.block) html = '<span class="stone' + (t.block === 1 ? ' cracked' : '') + '"></span>';
-        else if (o.symbols) html = '<span class="sym-tile" style="--g:' + C[t.k] + '">' + o.symbols[t.k] + '</span>';
+        else if (o.symbols) html = '<span class="sym-tile" style="--g:' + C[t.k] + '">' + Sym.h(o.symbols[t.k]) + '</span>';
         else html = G.gemHtml(t.k);
-        if (t.special) html += '<span class="special">' + (t.special === 'bomb' ? '💣' : t.special === 'line' ? '⚡' : '🌟') + '</span>';
+        if (t.special) html += '<span class="special">' + Sym.h(t.special === 'bomb' ? '💣' : t.special === 'line' ? '⚡' : '🌟') + '</span>';
         items.push({ id: t.id, r, c, html, cls: (sel && sel[0] === r && sel[1] === c ? 'sel' : '') + (o.rising && r === 0 ? ' danger' : ''), from: newIds.has(t.id) ? (o.rising ? { r: R, c } : { r: -1, c }) : null });
       }
       newIds = new Set();
