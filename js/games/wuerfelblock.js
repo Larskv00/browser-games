@@ -2,7 +2,6 @@
  * Würfelblock-Spiele (5 Würfel, 3 Würfe, Wertungsblock). Alle spielen gleichzeitig im eigenen Bereich.
  *  - Würfelblock (Kniffel-Mechanik)
  *  - Würfelblock Turbo (mit Zeitlimit pro Zug)
- *  - Symbolwürfel (Symbole statt Augen, höchstens 2 halten, Zeitbonus)
  */
 (function () {
   'use strict';
@@ -29,16 +28,6 @@
     { id: 'ch', name: 'Chance', score: (d) => sum(d) },
   ]);
 
-  const SYMBOLS = ['🍒', '🍋', '🔔', '⭐', '💎', '👑'];
-  const SYMBOL_CATS = SYMBOLS.map((s, i) => ({ id: 's' + (i + 1), name: s + ' × ' + (i + 1), upper: true, score: (d) => counts(d)[i + 1] * (i + 1) })).concat([
-    { id: 'p3', name: 'Drilling', score: (d) => (maxSame(d) >= 3 ? sum(d) : 0) },
-    { id: 'p4', name: 'Vierling', score: (d) => (maxSame(d) >= 4 ? sum(d) : 0) },
-    { id: 'fh', name: 'Full House', score: (d) => (isFull(d) ? 25 : 0) },
-    { id: 'rb', name: 'Regenbogen', score: (d) => (new Set(d).size === 5 ? 35 : 0) },
-    { id: 'f5', name: 'Fünf gleiche', score: (d) => (maxSame(d) === 5 ? 50 : 0) },
-    { id: 'ch', name: 'Chance', score: (d) => sum(d) },
-  ]);
-
   function register(cfg) {
     Table.register({
       id: cfg.id, name: cfg.name, category: 'Würfel', accent: cfg.accent,
@@ -51,7 +40,7 @@
         const states = ctx.zones.map((z, pi) => {
           const st = {
             pi, dice: [0, 0, 0, 0, 0], held: [false, false, false, false, false], rollsLeft: 3,
-            sheet: {}, total: 0, done: false, rolling: false, turnStart: 0, bonusPts: 0,
+            sheet: {}, total: 0, done: false, rolling: false, turnStart: 0,
           };
           const wrap = el('div.wb');
           const left = el('div.wb-left');
@@ -78,7 +67,6 @@
             const t = e.target.closest('.die[data-i]');
             if (!t || st.done || st.rollsLeft === 3 || st.rollsLeft === 0 || st.rolling) return;
             const i = +t.dataset.i;
-            if (!st.held[i] && cfg.maxHold && st.held.filter(Boolean).length >= cfg.maxHold) { ctx.sound('bad'); return; }
             st.held[i] = !st.held[i];
             ctx.sound('tap');
             render(st);
@@ -105,11 +93,7 @@
         }
 
         function score(st, c) {
-          let pts = c.score(st.dice);
-          if (cfg.timeBonus && pts > 0 && turnSec) {
-            const left = Math.max(0, turnSec - (performance.now() - st.turnStart) / 1000);
-            st.bonusPts += Math.ceil(left / 4);
-          }
+          const pts = c.score(st.dice);
           st.sheet[c.id] = pts;
           ctx.sound(pts > 0 ? 'good' : 'bad');
           st.rollsLeft = 3;
@@ -126,14 +110,14 @@
 
         function totals(st) {
           const up = cats.filter((c) => c.upper).reduce((a, c) => a + (st.sheet[c.id] || 0), 0);
-          const bonus = up >= (cfg.bonusAt || 63) ? 35 : 0;
+          const bonus = up >= 63 ? 35 : 0;
           const low = cats.filter((c) => !c.upper).reduce((a, c) => a + (st.sheet[c.id] || 0), 0);
-          return { up, bonus, low, total: up + bonus + low + st.bonusPts };
+          return { up, bonus, low, total: up + bonus + low };
         }
 
         function render(st, rollingNow) {
           st.diceRow.replaceChildren(...st.dice.map((v, i) => {
-            const d = Dice.dieEl(v, { held: st.held[i], rolling: rollingNow && !st.held[i], symbols: cfg.symbols, color: ctx.players[st.pi].color + '' });
+            const d = Dice.dieEl(v, { held: st.held[i], rolling: rollingNow && !st.held[i], color: ctx.players[st.pi].color + '' });
             d.dataset.i = i;
             return d;
           }));
@@ -146,12 +130,12 @@
             const can = !used && st.rollsLeft < 3 && !st.done;
             const v = used ? st.sheet[c.id] : can ? c.score(st.dice) : '';
             return el('div.wb-row' + (used ? '.used' : '') + (can ? '.can' : '') + (can && v === 0 ? '.zero' : ''), { 'data-cat': c.id },
-              c.upper && !cfg.symbols ? Dice.dieEl(+c.id.slice(1)) : null, el('span', { rich: c.name }), el('b', { text: String(v) }));
+              c.upper ? Dice.dieEl(+c.id.slice(1)) : null, el('span', { rich: c.name }), el('b', { text: String(v) }));
           };
           const upCats = cats.filter((c) => c.upper), lowCats = cats.filter((c) => !c.upper);
           st.sheetEl.replaceChildren(
-            el('div.wb-col', upCats.map(row), el('div.wb-row.sum', el('span', { text: 'Bonus' }), el('b', { text: t.bonus ? '+35' : t.up + '/' + (cfg.bonusAt || 63) }))),
-            el('div.wb-col', lowCats.map(row), cfg.timeBonus ? el('div.wb-row.sum', el('span', { text: 'Zeitbonus' }), el('b', { text: '+' + st.bonusPts })) : null));
+            el('div.wb-col', upCats.map(row), el('div.wb-row.sum', el('span', { text: 'Bonus' }), el('b', { text: t.bonus ? '+35' : t.up + '/63' }))),
+            el('div.wb-col', lowCats.map(row)));
           ctx.setScore(st.pi, t.total);
           if (!st.done) ctx.setStatus(st.pi, 'Zug ' + (Object.keys(st.sheet).length + 1) + ' von ' + cats.length);
         }
@@ -205,16 +189,6 @@
       'Regeln wie beim Würfelblock, aber jeder Zug hat 25 Sekunden.',
       'Ist die Zeit um, wird automatisch das beste freie Feld eingetragen.',
       'Wenn alle 13 Felder voll sind, gewinnt die höchste Summe.',
-    ],
-  });
-  register({
-    id: 'symbolwuerfel', name: 'Symbolwürfel', accent: '#c04bd6', cats: SYMBOL_CATS, symbols: SYMBOLS, maxHold: 2, turnSeconds: 20, timeBonus: true, bonusAt: 50,
-    icon: dieIcon('#c04bd6', '<text x="31" y="61" font-size="20" text-anchor="middle" transform="rotate(-12 31 53)">🍒</text><text x="69" y="55" font-size="20" text-anchor="middle" transform="rotate(10 69 47)">💎</text>'),
-    description: 'Würfel mit Symbolen. Du darfst höchstens zwei halten, schnelle Züge bringen Bonus.',
-    rules: [
-      'Würfle bis zu dreimal, halte dabei höchstens zwei Würfel.',
-      'Symbole zählen 1 (🍒) bis 6 (👑). Oben zählt eine Symbolsorte, unten Drilling, Vierling, Full House, Regenbogen (5 verschiedene, 35) und Fünf gleiche (50).',
-      'Jeder Zug hat 20 Sekunden. Wer schnell einträgt, bekommt Zeitbonus. Oben gibt es ab 50 Punkten 35 Bonus.',
     ],
   });
 })();

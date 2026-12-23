@@ -58,7 +58,7 @@
 
     wuerfelblock: { tex: ['paper', 'grainred'], skin: 'wooddark', full: 1, logo: ['Würfel\nblock', { font: 'rye', fill: ['#ffe9b0', '#d08a3a'], edge: '#2a0f05' }], cats: ['Würfel', 'Top20', 'Klassiker'] },
     'wuerfelblock-turbo': { tex: ['paper'], skin: 'stone', full: 1, logo: ['Würfelblock\nTurbo', { font: 'black', fill: ['#f4f2ea', '#9a968a'], edge: '#1c1c18' }], cats: ['Würfel'] },
-    symbolwuerfel: { skin: 'purple', full: 1, logo: ['Symbol\nwürfel', { style: 'neon', fill: ['#ff4fd0'] }], cats: ['Würfel'] },
+    symbolwuerfel: { skin: 'purple', full: 1, logo: ['Symbol\nwalzen', { style: 'neon', fill: ['#ff4fd0'] }], cats: ['Würfel', 'Klassiker'] },
     wuerfelflitzer: { tex: ['leather', 'metal'], skin: 'leather', full: 1, logo: ['Würfel\nflitzer', { font: 'bangers', fill: ['#ffffff', '#9ac8ff', '#2f6fe0'], edge: '#050f33' }], cats: ['Würfel', 'Action'] },
     bluffwuerfel: { tex: ['feltdark'], skin: 'black', logo: ['Bluff\nWürfel', { font: 'bangers', fill: ['#ffb52e', '#ff5a14'], edge: '#120804' }], cats: ['Würfel', 'Klassiker'] },
     gipfelsturm: { skin: 'purple', logo: ['Gipfel\nsturm', { font: 'bangers', colors: ['#ff4f8a', '#ffd23c', '#5cd06a', '#4aa8ff', '#ff8a2a'], edge: '#1c0538' }], cats: ['Würfel'] },

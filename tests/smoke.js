@@ -119,7 +119,7 @@ const WINDOWS = +process.env.WINDOWS || 8;
     });
   }
   // Phase 3: Würfelblock komplett mit 2 Spielern
-  for (const id of ['wuerfelblock', 'symbolwuerfel']) {
+  for (const id of ['wuerfelblock']) {
     job(id, async ({ page, setup, waitResult, W, activeSeat }) => {
       await setup(id, 2, []);
       await page.waitForTimeout(300);
@@ -295,10 +295,15 @@ const WINDOWS = +process.env.WINDOWS || 8;
   // Schafmarkt
   job('schafmarkt Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('schafmarkt', 2);
+    check('Schafmarkt: Steine liegen verdeckt', (await page.$$('.sm-coin')).length === 0);
+    await page.click('.bar[data-seat="0"] [data-peek]');
+    check('Schafmarkt: nur die eigenen Steine werden sichtbar', (await page.$$('.bar[data-seat="0"] .sm-coin[data-c]')).length === 15 && (await page.$$('.bar[data-seat="1"] .sm-coin')).length === 0);
     await page.click('.bar[data-seat="0"] .sm-coin[data-c="5"]');
+    check('Schafmarkt: nach dem Gebot wieder verdeckt', (await page.$$('.sm-coin')).length === 0);
+    await page.click('.bar[data-seat="1"] [data-peek]');
     await page.click('.bar[data-seat="1"] .sm-coin[data-c="7"]');
-    await W(800);
-    check('Schafmarkt: Gebote aufgedeckt', (await page.$$('.sm-bid')).length === 2);
+    await W(1100);
+    check('Schafmarkt: Gebote aufgedeckt', (await page.$$eval('.sm-bid b', (b) => b.map((x) => x.textContent).join())) === '5,7');
   });
   // Kolonien
   job('kolonien Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
@@ -322,6 +327,14 @@ const WINDOWS = +process.env.WINDOWS || 8;
   job('fruchtwalzen Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('fruchtwalzen', 3, [0, 1, 2]);
     check('fruchtwalzen (3 Computer) endet mit Ergebnis', await waitResult(120000));
+  });
+  job('symbolwuerfel', async ({ page, setup, waitResult, W }) => {
+    await setup('symbolwuerfel', 3, [1, 2]);
+    await page.click('.zone[data-seat="0"] .fw-spin'); await W(2300);
+    for (let k = 0; k < 3; k++) await page.click('.zone[data-seat="0"] .reel[data-k="' + k + '"]');
+    check('Symbolwalzen: höchstens zwei gehalten', (await page.$$('.zone[data-seat="0"] .reel.held')).length === 2);
+    await W(26000);
+    check('Symbolwalzen: Zeit um trägt automatisch ein', (await page.$$('.zone[data-seat="0"] .fw-row.used')).length === 1);
   });
   // Hold'em: Mensch gegen 1 Computer, Aktion ausführen
   job('holdem Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
@@ -394,11 +407,18 @@ const WINDOWS = +process.env.WINDOWS || 8;
   // Fruchtwalzen
   job('fruchtwalzen Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('fruchtwalzen', 1, []);
-    await page.click('.fw-spin'); await W(800);
-    await page.click('.fw-reel[data-k="0"]'); await W(100);
-    check('Fruchtwalzen: Walze gehalten', (await page.$$('.fw-reel.held')).length === 1);
-    await page.click('.fw-row[data-r="8"]'); await W(200);
-    check('Fruchtwalzen: Zeile eingetragen', (await page.$$('.fw-row.used')).length === 1);
+    // Full House nur bei drei gleichen und einem Paar
+    const val = await page.evaluate(() => { const g = Table.games.find((x) => x.id === 'fruchtwalzen'), r = (id, v) => g.rowValue(g.ROWS.find((x) => x.id === id), v); return [r('full', [1, 1, 1, 2, 3]), r('full', [1, 1, 1, 2, 2]), r('full', [1, 1, 1, 1, 1]), r('full', [1, 1, 2, 2, 3]), r('pairs', [1, 1, 2, 2, 3]), r('pairs', [1, 1, 1, 1, 2])].join(); });
+    check('Fruchtwalzen: Full House nur bei echtem Full House (' + val + ')', val === '0,50,0,0,20,0');
+    await page.click('.fw-spin'); await W(2300);
+    const r = await page.$eval('.reel[data-k="0"]', (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+    await page.mouse.click(...r); await W(100);
+    check('Fruchtwalzen: Walze gehalten', (await page.$$('.reel.held')).length === 1);
+    const no = await page.$('.fw-row:not(.can)');
+    await no.click(); await W(200);
+    check('Fruchtwalzen: nicht erfüllte Zeile bleibt gesperrt', (await page.$$('.fw-row.used')).length === 0);
+    await (await page.$('.fw-row.can')).click(); await W(200);
+    check('Fruchtwalzen: erfüllte Zeile eingetragen', (await page.$$('.fw-row.used')).length === 1);
   });
   // Phase 7: Echtzeit und Physik
   for (const [id, cnt] of [['schlangen', 4], ['reaktor', 3], ['doppelblick', 4], ['laserhockey', 4], ['billard', 2], ['kanonenboote', 4], ['sphero', 2], ['blasen2048', 3], ['bollwerk', 4], ['rennen', 4]]) {

@@ -1,4 +1,4 @@
-/* Glück: Bingo (Zahlen markieren) und Fruchtwalzen (Walzen drehen, halten, Kombinationen sammeln). */
+/* Glück: Bingo (Zahlen markieren) und Fruchtwalzen (echte Walzen aus js/core/reels.js, Kombinationen in den Zettel eintragen). */
 (function () {
   'use strict';
   const { el } = U;
@@ -121,136 +121,227 @@
   });
 
   /* ======================================================= Fruchtwalzen */
-  const FRUITS = ['🍒', '🍋', '🍊', '🍇', '🍉', '🔔'];
-  const WILD = 6; // 🔥
-  const SYM = FRUITS.concat(['🔥']);
-  const VALUE = [1, 2, 3, 4, 5, 6];
+  const FRUITS = ['🍒', '🍋', '🍊', '🍇', '🍉', '🔔', '7️⃣'];
+  const CHERRY = 0, BELL = 5, SEVEN = 6, JOKERS = 5;
+  const sorted = (c) => c.filter((x) => x).sort((a, b) => b - a);
+  /** Zeilen des Zettels: c = Anzahl je Symbol auf der Mittellinie. 0 = nicht erfüllt. */
   const ROWS = [
-    { id: 'three', name: '3 gleiche', calc: (c) => (Math.max(...c) >= 3 ? 30 : 0) },
-    { id: 'four', name: '4 gleiche', calc: (c) => (Math.max(...c) >= 4 ? 60 : 0) },
-    { id: 'five', name: '5 gleiche 🔥', calc: (c) => (Math.max(...c) >= 5 ? 150 : 0) },
-    { id: 'full', name: 'Full House', calc: (c) => { const s = c.filter((x) => x).sort((a, b) => b - a); return s[0] === 3 && s[1] === 2 ? 50 : 0; } },
-    { id: 'pairs', name: 'Zwei Paare', calc: (c) => (c.filter((x) => x >= 2).length >= 2 || Math.max(...c) >= 4 ? 25 : 0) },
-    { id: 'diff', name: 'Alle verschieden', calc: (c) => (c.every((x) => x <= 1) ? 40 : 0) },
-    { id: 'cherry', name: '🍒 je 10', calc: (c) => c[0] * 10 },
-    { id: 'bell', name: '🔔 je 15', calc: (c) => c[5] * 15 },
-    { id: 'chance', name: 'Fruchtkorb', calc: (c) => c.reduce((a, x, i) => a + x * VALUE[i], 0) * 2 },
+    { id: 'pairs', name: 'Zwei Paare', info: '20', par: 14, calc: (c) => (c.filter((x) => x >= 2).length === 2 ? 20 : 0) },
+    { id: 'three', name: '3 gleiche', info: '30', par: 24, calc: (c) => (Math.max(...c) >= 3 ? 30 : 0) },
+    { id: 'diff', name: '5 verschiedene', info: '40', par: 26, calc: (c) => (Math.max(...c) === 1 ? 40 : 0) },
+    { id: 'full', name: 'Full House', info: '50', par: 22, calc: (c) => (sorted(c).join() === '3,2' ? 50 : 0) },
+    { id: 'four', name: '4 gleiche', info: '70', par: 26, calc: (c) => (Math.max(...c) >= 4 ? 70 : 0) },
+    { id: 'five', name: '5 gleiche', info: '150', par: 16, calc: (c) => (Math.max(...c) === 5 ? 150 : 0) },
+    { id: 'cherry', name: '🍒 je 10', info: '', par: 21, calc: (c) => c[CHERRY] * 10 },
+    { id: 'bell', name: '🔔 je 15', info: '', par: 30, calc: (c) => c[BELL] * 15 },
+    { id: 'seven', name: '7️⃣ je 20', info: '', par: 40, calc: (c) => c[SEVEN] * 20 },
+    { id: 'basket', name: 'Obstkorb', info: '', par: 19, calc: (c) => c.reduce((a, x, i) => a + x * (i + 1), 0) },
   ];
-  /** Bestwert einer Reihe; Joker 🔥 werden bestmöglich verteilt. */
-  function rowValue(row, reels) {
-    const base = [0, 0, 0, 0, 0, 0];
-    let wild = 0;
-    reels.forEach((r) => { if (r === WILD) wild++; else base[r]++; });
-    let best = 0;
-    const go = (k, c) => {
-      if (k === wild) { best = Math.max(best, row.calc(c)); return; }
-      for (let f = 0; f < 6; f++) { c[f]++; go(k + 1, c); c[f]--; }
-    };
-    go(0, base.slice());
-    return best;
-  }
-  const spinSym = (rng) => (rng() < 1 / 13 ? WILD : rng.int(6));
+  /** Punkte einer Zeile für fünf Symbole, 0 wenn die Kombination nicht liegt. Nieten (blank) zählen nie mit. */
+  const countOf = (vals, blank) => { const c = Array(7).fill(0); vals.forEach((v) => { if (v !== blank) c[v]++; }); return c; };
+  const rowValue = (row, vals, blank) => row.calc(countOf(vals, blank));
 
-  Table.register({
+  /* ---------- Symbolwalzen: Nieten, höchstens zwei halten, Zeitbonus ---------- */
+  const SIGNS = ['⭐', '❤', '🌙', '👑', '🍀', '🔔', '✖'];
+  const SIGN_ROWS = [0, 1, 2, 3, 4, 5].map((i) => ({ id: 's' + i, name: SIGNS[i] + ' je 10', info: '', par: 19, calc: (c) => c[i] * 10 })).concat([
+    { id: 'three', name: 'Drilling', info: '30', par: 22, calc: (c) => (Math.max(...c) >= 3 ? 30 : 0) },
+    { id: 'full', name: 'Full House', info: '50', par: 16, calc: (c) => (sorted(c).join() === '3,2' ? 50 : 0) },
+    { id: 'four', name: 'Vierling', info: '70', par: 18, calc: (c) => (Math.max(...c) >= 4 ? 70 : 0) },
+    { id: 'diff', name: '5 verschiedene', info: '40', par: 20, calc: (c) => (c.reduce((a, b) => a + b, 0) === 5 && Math.max(...c) === 1 ? 40 : 0) },
+  ]);
+
+  slotGame({
+    symbols: FRUITS, rows: ROWS, jokers: JOKERS, maxHold: 4,
     id: 'fruchtwalzen', name: 'Fruchtwalzen', category: 'Glück', accent: '#ff6a2b',
     minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
-    icon: svgBox('#5a1f0c', [0, 1, 2].map((k) => '<rect x="' + (14 + k * 25) + '" y="24" width="22" height="52" rx="5" fill="#fbfaf6"/>').join('') + '<text x="25" y="58" font-size="15" text-anchor="middle">🍒</text><text x="50" y="58" font-size="15" text-anchor="middle">🔥</text><text x="75" y="58" font-size="15" text-anchor="middle">🍒</text>'),
-    description: 'Drehe 5 Walzen bis zu dreimal, halte gute Früchte und trage Kombinationen in deinen Zettel ein. 🔥 ist ein Joker.',
+    icon: svgBox('#5a1f0c', [0, 1, 2].map((k) => '<rect x="' + (14 + k * 25) + '" y="24" width="22" height="52" rx="5" fill="#fbfaf6"/>').join('') + '<text x="25" y="58" font-size="15" text-anchor="middle">🍒</text><text x="50" y="58" font-size="15" text-anchor="middle">🔔</text><text x="75" y="58" font-size="15" text-anchor="middle">🍒</text>'),
+    description: 'Drehe fünf Walzen bis zu dreimal, halte gute Früchte und trage echte Kombinationen in deinen Zettel ein.',
     rules: [
-      'Alle spielen gleichzeitig im eigenen Bereich. Tippe „Drehen“, die Walzen zeigen neue Früchte.',
-      'Tippe Walzen an, um sie festzuhalten, und drehe die anderen nochmal (höchstens 3 Drehungen pro Zug).',
-      'Trage das Ergebnis dann in eine freie Zeile deines Zettels ein. Die Vorschau zeigt, wie viele Punkte es gibt. 🔥 zählt als beliebige Frucht.',
-      'Nach 9 Zügen ist der Zettel voll. Wer die meisten Punkte hat, gewinnt.',
+      'Alle spielen gleichzeitig. Tippe auf „Drehen“. Es zählt nur die mittlere Reihe.',
+      'Tippe in die Mitte einer Walze, um sie zu halten, und drehe die anderen noch bis zu zweimal.',
+      'Tippe oben oder unten auf eine Walze, dann schiebt ein Joker sie eine Stufe weiter. Du hast 5 Joker je Runde.',
+      'Eintragen kannst du nur, was wirklich liegt: Ein Full House braucht drei gleiche und ein Paar. Passt nichts, streichst du eine Zeile.',
+      'Nach 10 Zügen ist der Zettel voll und die nächste Runde beginnt. Am Ende zählen die Punkte aller Runden.',
     ],
     rowValue, ROWS,
-    start(ctx) {
+  });
+  slotGame({
+    symbols: SIGNS, rows: SIGN_ROWS, jokers: 0, maxHold: 2, blank: 6, seconds: 25,
+    id: 'symbolwuerfel', name: 'Symbolwalzen', category: 'Glück', accent: '#c04bd6',
+    minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
+    icon: svgBox('#4a0f7a', [0, 1, 2].map((k) => '<rect x="' + (14 + k * 25) + '" y="24" width="22" height="52" rx="5" fill="#fbfaf6"/>').join('') + '<text x="25" y="58" font-size="15" text-anchor="middle">⭐</text><text x="50" y="58" font-size="15" text-anchor="middle">🌙</text><text x="75" y="58" font-size="15" text-anchor="middle">👑</text>'),
+    description: 'Fünf Walzen mit Glückssymbolen und Nieten. Du darfst nur zwei halten, und wer schnell ist, bekommt Zeitbonus.',
+    rules: [
+      'Drehe die Walzen bis zu dreimal. Es zählt nur die mittlere Reihe, ein ✖ ist eine Niete.',
+      'Tippe auf eine Walze, um sie zu halten. Mehr als zwei gleichzeitig gehen nicht.',
+      'Trage eine Kombination ein, die wirklich liegt. Passt nichts, streichst du eine Zeile.',
+      'Jeder Zug hat 25 Sekunden. Für je 5 übrige Sekunden gibt es 1 Punkt extra, wenn du etwas einträgst.',
+      'Nach 10 Zügen ist der Zettel voll und die nächste Runde beginnt.',
+    ],
+  });
+
+  /** Gemeinsamer Ablauf beider Walzenspiele. */
+  function slotGame(cfg) {
+    const ROWS = cfg.rows, count = (v) => countOf(v, cfg.blank), worth = (k, v) => rowValue(ROWS[k], v, cfg.blank);
+    Table.register(Object.assign({}, cfg, { start }));
+    function start(ctx) {
       const st = ctx.zones.map((z, pi) => {
-        const wrap = el('div.fw');
-        const reelsBox = el('div.fw-reels');
-        const reels = [0, 1, 2, 3, 4].map((k) => { const r = el('div.fw-reel', { 'data-k': k }); reelsBox.appendChild(r); return r; });
-        const spin = el('button.zone-btn.fw-spin', { text: 'Drehen' });
+        const set = Reels.make(ctx, { symbols: cfg.symbols });
+        const spin = el('button.zone-btn.fw-spin', { 'data-action': 'spin' });
+        const jokers = el('div.fw-jokers'), clock = el('div.fw-clock', el('i'), el('span'));
         const sheet = el('div.fw-sheet');
-        const rowEls = ROWS.map((row, k) => { const r = el('button.fw-row', { 'data-r': k }, el('span', { rich: row.name }), el('b')); sheet.appendChild(r); return r; });
-        wrap.append(reelsBox, spin, sheet);
-        z.body.appendChild(wrap);
-        const o = { pi, reels, reelsBox, spin, rowEls, vals: [null, null, null, null, null], held: [false, false, false, false, false], spins: 0, used: ROWS.map(() => null), score: 0, done: false, anim: false };
-        ctx.tap(reelsBox, (e) => {
+        const rowEls = ROWS.map((row, k) => { const r = el('button.fw-row', { 'data-r': k }, el('span', { rich: row.name }), el('i', { text: row.info }), el('b')); sheet.appendChild(r); return r; });
+        const strike = el('button.fw-strike', { 'data-strike': '', text: 'Zeile streichen' });
+        sheet.appendChild(strike);
+        z.body.appendChild(el('div.fw', el('div.fw-machine', set.root, el('div.fw-foot', cfg.jokers ? jokers : clock, spin)), sheet));
+        const o = { pi, cpu: ctx.players[pi].cpu, reels: set.reels, spin, jokers, rowEls, strike, held: Array(5).fill(false), moved: Array(5).fill(0), joker: cfg.jokers, spins: 0, clock, t0: performance.now(), used: ROWS.map(() => null), score: 0, done: false, anim: false, cross: false };
+        ctx.tap(set.root, (e) => {
           const r = e.target.closest('[data-k]');
-          if (!r || ctx.players[pi].cpu || o.done || o.spins === 0 || o.spins >= 3 || o.anim) return;
-          o.held[+r.dataset.k] = !o.held[+r.dataset.k]; ctx.sound('tap'); render(o);
+          if (!r || o.cpu || o.done || o.spins === 0 || o.anim) return;
+          const b = r.getBoundingClientRect(), rot = ctx.seatRot(pi), [, dy] = U.unrotate(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, rot);
+          const h = rot % 180 ? b.width : b.height, k = +r.dataset.k;
+          if (cfg.jokers && Math.abs(dy) > h / 6) push(o, k, dy > 0 ? 1 : -1); else hold(o, k);
         });
-        ctx.tap(spin, () => { if (!ctx.players[pi].cpu) doSpin(o); });
+        ctx.tap(spin, () => { if (!o.cpu) doSpin(o); });
         ctx.tap(sheet, (e) => {
+          if (o.cpu || o.done || o.anim) return;
+          if (e.target.closest('[data-strike]')) { if (o.spins) { o.cross = !o.cross; ctx.sound('tap'); render(o); } return; }
           const r = e.target.closest('[data-r]');
-          if (!r || ctx.players[pi].cpu) return;
-          take(o, +r.dataset.r);
+          if (r) take(o, +r.dataset.r);
         });
         return o;
       });
-      function doSpin(o) {
-        if (o.done || o.spins >= 3 || o.anim) return;
-        o.spins++;
-        o.anim = true;
-        const rng = ctx.rng;
-        o.vals = o.vals.map((v, k) => (o.held[k] && v != null ? v : spinSym(rng)));
+      const vals = (o) => o.reels.map((r) => r.value());
+      const free = (o) => ROWS.map((_, k) => k).filter((k) => o.used[k] == null);
+      const fits = (o) => free(o).filter((k) => worth(k, vals(o)) > 0);
+
+      function hold(o, k) {
+        if (o.spins >= 3) return;
+        if (!o.held[k] && o.held.filter(Boolean).length >= cfg.maxHold) { ctx.sound('bad'); ctx.fx.shake(o.reels[k].el); return; }
+        o.held[k] = !o.held[k]; ctx.sound('tap'); render(o);
+      }
+      /** Joker: Walze eine Stufe schieben. Zurückschieben im selben Zug gibt den Joker zurück. */
+      function push(o, k, d) {
+        const cost = Math.abs(o.moved[k] + d) - Math.abs(o.moved[k]);
+        if (o.joker < cost) { ctx.sound('bad'); ctx.fx.shake(o.jokers); return false; }
+        o.joker -= cost; o.moved[k] += d; o.anim = true;
         ctx.sound('flap');
-        render(o, true);
-        ctx.after(650, () => { o.anim = false; render(o); if (ctx.players[o.pi].cpu) cpuStep(o); });
+        render(o);
+        o.reels[k].nudge(d, () => { o.anim = false; render(o); });
+        return true;
+      }
+      function doSpin(o) {
+        if (o.done || o.spins >= 3 || o.anim || o.held.every(Boolean)) return;
+        o.spins++; o.anim = true; o.cross = false;
+        o.moved.fill(0);
+        ctx.sound('flap');
+        render(o);
+        const go = o.reels.filter((_, k) => !o.held[k]);
+        let left = go.length;
+        go.forEach((r, i) => r.spin(750 + i * 210, ctx.rng, () => {
+          ctx.sound('tap');
+          Fx.bump(r.el);
+          if (--left) return;
+          o.anim = false;
+          render(o);
+          const big = Math.max(...count(vals(o)));
+          if (big >= 4) { ctx.sound('good'); ctx.fx.burst(r.el, { n: 26, kind: 'star', colors: ['#ffe14a', '#ff8a2a', '#fff'], size: 8, speed: 420 }); }
+          if (o.cpu) ctx.after(650, () => cpuStep(o));
+        }));
       }
       function take(o, k) {
         if (o.done || o.spins === 0 || o.anim || o.used[k] != null) { ctx.sound('bad'); return; }
-        const v = rowValue(ROWS[k], o.vals);
-        o.used[k] = v; o.score += v;
-        ctx.sound(v ? 'good' : 'drop');
-        o.vals = [null, null, null, null, null]; o.held = o.held.map(() => false); o.spins = 0;
-        if (o.used.every((x) => x != null)) {
-          o.done = true;
-          ctx.zones[o.pi].root.classList.add('finished');
-          if (st.every((x) => x.done)) {
-            const sc = st.map((x) => x.score);
-            const best = Math.max(...sc);
-            ctx.finish({ scores: sc, winners: sc.map((x, i) => (x === best ? i : -1)).filter((i) => i >= 0), unit: 'Punkte' });
-          }
-        }
+        const v = worth(k, vals(o));
+        if (!v && !o.cross) { ctx.sound('bad'); ctx.fx.shake(o.rowEls[k]); return; }
+        const pts = o.cross ? 0 : v + (cfg.seconds ? Math.floor(timeLeft(o) / 5) : 0);
+        o.used[k] = pts; o.score += pts;
+        ctx.sound(pts ? 'good' : 'drop');
+        if (pts) ctx.fx.pop(o.reels[2].el, '+' + pts, { size: pts >= 70 ? 60 : 42, color: '#ffe14a' });
+        if (pts >= 50) ctx.fx.burst(o.rowEls[k], { n: 24, kind: 'star', colors: ['#ffe14a', '#ff8a2a', '#fff'], speed: 360 });
+        o.held.fill(false); o.moved.fill(0); o.spins = 0; o.cross = false; o.t0 = performance.now();
+        if (o.used.every((x) => x != null)) { o.done = true; ctx.zones[o.pi].root.classList.add('finished'); }
         render(o);
-        if (ctx.players[o.pi].cpu && !o.done) ctx.after(700, () => doSpin(o));
+        if (st.every((x) => x.done)) { ctx.finish({ scores: st.map((x) => x.score), unit: 'Punkte' }); return; }
+        if (o.cpu && !o.done) ctx.after(700, () => doSpin(o));
       }
+
+      const timeLeft = (o) => Math.max(0, cfg.seconds - (performance.now() - o.t0) / 1000);
+      if (cfg.seconds) ctx.every(200, () => st.forEach((o) => {
+        const left = o.done ? 0 : timeLeft(o);
+        o.clock.firstChild.style.transform = 'scaleX(' + left / cfg.seconds + ')';
+        o.clock.lastChild.textContent = o.done ? '' : Math.ceil(left) + ' s';
+        o.clock.classList.toggle('low', left < 6);
+        if (left > 0 || o.done || o.anim) return;
+        // Zeit um: beste Zeile nehmen oder die billigste streichen
+        if (!o.spins) { doSpin(o); return; }
+        const b = bestOf(o, vals(o)), row = b.k >= 0 ? b.k : cheap(o);
+        o.cross = b.k < 0;
+        take(o, row);
+      }));
+
+      /* ---------- Computer ---------- */
+      const cheap = (o) => free(o).reduce((a, k) => (ROWS[k].par < ROWS[a].par ? k : a));
+      const bestOf = (o, v) => free(o).reduce((a, k) => { const w = worth(k, v), g = w ? w - ROWS[k].par : -99; return g > a.g ? { k, g } : a; }, { k: -1, g: -99 });
       function cpuStep(o) {
-        ctx.after(600, () => {
-          if (o.done) return;
-          const free = ROWS.map((_, k) => k).filter((k) => o.used[k] == null);
-          const bestRow = free.reduce((a, k) => (rowValue(ROWS[k], o.vals) - k * 0.5 > rowValue(ROWS[a], o.vals) - a * 0.5 ? k : a), free[0]);
-          const bv = rowValue(ROWS[bestRow], o.vals);
-          if (o.spins >= 3 || bv >= 50) { take(o, bestRow); return; }
-          // häufigste Frucht (und Joker) halten
-          const cnt = [0, 0, 0, 0, 0, 0];
-          o.vals.forEach((v) => { if (v < 6) cnt[v]++; });
-          const top = cnt.indexOf(Math.max(...cnt));
-          o.held = o.vals.map((v) => v === top || v === WILD);
-          render(o);
-          ctx.after(400, () => doSpin(o));
-        });
+        if (o.done || o.anim) return;
+        const now = vals(o), b = bestOf(o, now);
+        if (o.spins >= 3 || b.g >= 24) {
+          // lohnt sich ein Joker?
+          if (o.joker > 0) {
+            let top = null;
+            o.reels.forEach((r, k) => [-1, 1].forEach((d) => {
+              const v = now.slice(); v[k] = r.near(d);
+              const g = bestOf(o, v).g - b.g - 9;
+              if (g > 0 && (!top || g > top.g)) top = { k, d, g };
+            }));
+            if (top && push(o, top.k, top.d)) { ctx.after(800, () => cpuStep(o)); return; }
+          }
+          if (b.k >= 0) { take(o, b.k); return; }
+          o.cross = true;
+          take(o, cheap(o));
+          return;
+        }
+        // Halten: häufigstes Symbol, das noch etwas bringt; sonst Paare oder lauter verschiedene
+        const c = count(now), want = free(o).map((k) => ROWS[k].id), pairs = c.map((x, i) => (x >= 2 ? i : -1)).filter((i) => i >= 0);
+        const single = (i) => (cfg.blank == null ? { [CHERRY]: 'cherry', [BELL]: 'bell', [SEVEN]: 'seven' }[i] : 's' + i);
+        const useful = c.map((x, i) => (x ? x * 10 + (want.includes(single(i)) ? 14 + x * 6 : 0) + (x >= 2 && (want.includes('three') || want.includes('four') || want.includes('five')) ? 12 : 0) : -1));
+        const top = useful.indexOf(Math.max(...useful));
+        let keep = (v) => v === top;
+        if (pairs.length === 2 && cfg.maxHold > 3 && (want.includes('full') || want.includes('pairs'))) keep = (v) => pairs.includes(v);
+        else if (want.includes('diff') && useful[top] < 34) { const seen = new Set([cfg.blank]); keep = (v) => !seen.has(v) && !!seen.add(v); }
+        o.held = now.map((v) => !!keep(v));
+        for (let k = 4; o.held.filter(Boolean).length > cfg.maxHold; k--) o.held[k] = false;
+        render(o);
+        ctx.after(500, () => doSpin(o));
       }
-      function render(o, spinning) {
+
+      function render(o) {
+        const live = o.spins > 0 && !o.anim, now = live ? vals(o) : null, c = now ? count(now) : null, ok = live ? fits(o) : [];
+        // Nach dem letzten Dreh ohne passende Zeile bleibt nur Streichen (oder ein Joker)
+        const stuck = live && o.spins >= 3 && !ok.length;
+        if (stuck && !o.cpu) o.cross = true;
         o.reels.forEach((r, k) => {
-          const v = o.vals[k];
-          r.innerHTML = v == null ? '<span class="fw-q">?</span>' : Sym.h(SYM[v]);
-          r.classList.toggle('held', o.held[k]);
-          r.classList.toggle('spin', !!spinning && !o.held[k]);
+          r.el.classList.toggle('held', o.held[k]);
+          r.el.classList.toggle('match', !!c && c[now[k]] >= 2);
+          r.el.classList.toggle('arrows', live && !o.done && o.joker > 0 && !o.cpu);
         });
-        o.spin.textContent = o.done ? 'Fertig' : o.spins >= 3 ? 'Eintragen!' : 'Drehen (' + (3 - o.spins) + ')';
-        o.spin.disabled = o.done || o.spins >= 3;
+        o.jokers.replaceChildren(el('span', { text: 'Joker' }), ...Array.from({ length: cfg.jokers }, (_, i) => el('i' + (i < o.joker ? '' : '.off'), { html: Sym.h('⭐') })));
+        o.spin.textContent = o.done ? 'Fertig' : o.spins >= 3 ? 'Eintragen' : o.spins ? 'Nochmal (' + (3 - o.spins) + ')' : 'Drehen';
+        o.spin.disabled = o.done || o.spins >= 3 || o.anim || o.held.every(Boolean);
         o.rowEls.forEach((r, k) => {
-          const used = o.used[k] != null;
-          const prev = !used && o.spins > 0 && !o.anim ? rowValue(ROWS[k], o.vals) : null;
+          const used = o.used[k] != null, v = live && !used ? worth(k, now) : 0;
           r.classList.toggle('used', used);
-          r.classList.toggle('zero', prev === 0);
-          r.lastChild.textContent = used ? String(o.used[k]) : prev != null ? '+' + prev : '';
+          r.classList.toggle('can', v > 0 && !o.cross);
+          r.classList.toggle('cross', !used && o.cross);
+          r.lastChild.textContent = used ? (o.used[k] || '–') : o.cross ? '✕' : v ? '+' + v : '';
         });
+        o.strike.classList.toggle('on', o.cross);
+        o.strike.disabled = !live || o.done;
+        o.strike.textContent = o.cross ? (stuck ? 'Streiche eine Zeile' : 'Doch nicht streichen') : 'Zeile streichen';
         ctx.setScore(o.pi, o.score);
-        ctx.setStatus(o.pi, o.done ? 'fertig' : o.spins === 0 ? 'Drehen!' : o.spins < 3 ? 'Halten oder eintragen' : 'Zeile wählen');
+        ctx.setStatus(o.pi, o.done ? 'Zettel voll' : 'Zug ' + Math.min(ROWS.length, o.used.filter((x) => x != null).length + 1) + ' von ' + ROWS.length);
       }
-      st.forEach((o) => { render(o); if (ctx.players[o.pi].cpu) ctx.after(800 + ctx.rng.int(500), () => doSpin(o)); });
-    },
-  });
+      st.forEach((o) => { render(o); if (o.cpu) ctx.after(900 + ctx.rng.int(500), () => doSpin(o)); });
+    }
+  }
 })();

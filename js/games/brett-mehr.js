@@ -248,110 +248,132 @@
   });
 
   /* ======================================================= Schafmarkt */
-  const COINS = 15;
+  const COINS = 15, HERD = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2, -3, -4, -5];
+  const PEEK_MS = 15000; // so lange bleiben offene Steine höchstens liegen
   Table.register({
     id: 'schafmarkt', name: 'Schafmarkt', category: 'Brett', accent: '#8fbf4a',
     minPlayers: 2, maxPlayers: 4, defaultPlayers: 3, cpu: true, layout: 'board',
     icon: svgBox('#2e4a1c', '<text x="38" y="60" font-size="34" text-anchor="middle">🐑</text><text x="70" y="78" font-size="22" text-anchor="middle">🦊</text><circle cx="74" cy="30" r="12" fill="#ffc83d"/><text x="74" y="35" font-size="13" font-weight="900" text-anchor="middle" fill="#7a5a00">7</text>'),
-    description: 'Biete verdeckt mit Münzen um Schafe. Die Füchse bekommt, wer am wenigsten bietet.',
+    description: 'Biete verdeckt mit deinen Steinen um Schafe. Die Füchse bekommt, wer am wenigsten bietet.',
     rules: [
-      'Jede Runde wird eine Karte aufgedeckt: ein Schaf (Pluspunkte) oder ein Fuchs (Minuspunkte).',
-      'Alle wählen gleichzeitig eine ihrer Münzen 1 bis 15 in ihrer Leiste. Jede Münze gibt es nur einmal.',
-      'Schaf: das höchste Gebot bekommt es. Fuchs: das niedrigste Gebot muss ihn nehmen. Gleiche Gebote heben sich auf.',
-      'Bekommt niemand die Karte, bleibt sie liegen und geht mit der nächsten Karte weg. Nach 15 Karten gewinnt, wer die meisten Punkte hat.',
+      'Jeder hat die Steine 1 bis 15. Sie liegen verdeckt vor dir. Mit „Steine ansehen“ deckst du sie nur für deinen Zug auf.',
+      'Im Gehege stehen Schafe (Pluspunkte) oder Füchse (Minuspunkte). Alle bieten gleichzeitig einen Stein, danach sind deine Steine wieder verdeckt.',
+      'Schafe gehen an das höchste Gebot, Füchse an das niedrigste. Gleiche Gebote heben sich auf. Jeder Stein gilt nur einmal.',
+      'Bekommt niemand die Tiere, warten sie auf den nächsten Zug und gehen dann mit. Nach 15 Zügen zählen die Punkte.',
     ],
     start(ctx) {
       const n = ctx.players.length;
-      const deck = ctx.rng.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2, -3, -4, -5]);
+      const deck = ctx.rng.shuffle(HERD.slice());
       const coins = ctx.players.map(() => Array.from({ length: COINS }, (_, i) => i + 1));
       const score = ctx.players.map(() => 0);
-      const won = ctx.players.map(() => []);
-      let pile = [], card = null, bids = ctx.players.map(() => 0), phase = 'bid', busy = false, round = 0, result = '';
+      const open = ctx.players.map(() => false), closeAt = ctx.players.map(() => 0);
+      let pile = [], card = null, bids = ctx.players.map(() => 0), phase = 'bid', round = 0, result = '';
 
-      const table = el('div.sm-table');
-      const cardBox = el('div.sm-card');
-      const pileBox = el('div.sm-pile');
-      const reveal = el('div.sm-reveal');
-      table.append(pileBox, cardBox, reveal);
-      ctx.center.appendChild(table);
+      const pen = el('div.sm-pen'), pileBox = el('div.sm-pile'), reveal = el('div.sm-reveal');
+      const left = el('div.sm-left'), right = el('div.sm-left');
+      ctx.center.appendChild(el('div.sm-table', pileBox, el('div.sm-mid', left, pen, right), reveal));
 
       const ui = ctx.players.map((p, pi) => {
         const row = el('div.sm-coins');
-        const state = el('div.sm-state');
-        ctx.bars[pi].controls.append(row, state);
+        ctx.bars[pi].controls.append(row);
         ctx.tap(row, (e) => {
+          if (p.cpu || phase !== 'bid' || bids[pi]) return;
+          if (e.target.closest('[data-peek]')) { show(pi, !open[pi]); return; }
           const t = e.target.closest('[data-c]');
-          if (!t || p.cpu || phase !== 'bid' || bids[pi]) return;
-          bid(pi, +t.dataset.c);
+          if (t && open[pi]) bid(pi, +t.dataset.c);
         });
-        return { row, state };
+        return { row };
       });
-      const cardText = (v) => (v > 0 ? '🐑' : '🦊');
+      function show(pi, on) { open[pi] = on; closeAt[pi] = performance.now() + PEEK_MS; ctx.sound('flap'); seat(pi); }
+      ctx.every(500, () => open.forEach((o, pi) => { if (o && performance.now() > closeAt[pi]) { open[pi] = false; seat(pi); } }));
+      const animal = (v) => (v > 0 ? '🐑' : '🦊');
+      const sign = (v) => (v > 0 ? '+' : '−') + Math.abs(v);
+
       function nextCard() {
         if (!deck.length) {
           ctx.setActive(null);
-          const best = Math.max(...score);
-          ctx.finish({ scores: score.slice(), winners: score.map((v, i) => (v === best ? i : -1)).filter((i) => i >= 0), unit: 'Punkte' });
+          ctx.finish({ scores: score.slice(), unit: 'Punkte' });
           return;
         }
         card = deck.pop(); round++;
         bids = ctx.players.map(() => 0);
+        open.fill(false);
         phase = 'bid';
         ctx.sound('flap');
+        herd();
         render();
-        ctx.players.forEach((p, pi) => { if (p.cpu) ctx.after(500 + ctx.rng.int(900), () => bid(pi, cpuBid(pi))); });
+        ctx.players.forEach((p, pi) => { if (p.cpu) ctx.after(900 + ctx.rng.int(1500), () => bid(pi, cpuBid(pi))); });
       }
       function cpuBid(pi) {
         const have = coins[pi];
         const v = card + pile.reduce((a, x) => a + x, 0);
-        const want = v > 0 ? Math.round(v * 1.35 + ctx.rng() * 3 - 1) : Math.round(-v * 1.6 + 1 + ctx.rng() * 3);
+        const want = card > 0 ? Math.round(v * 1.35 + ctx.rng() * 3 - 1) : Math.round(-v * 1.6 + 1 + ctx.rng() * 3);
         return have.reduce((a, c) => (Math.abs(c - want) < Math.abs(a - want) ? c : a), have[0]);
       }
       function bid(pi, c) {
         if (phase !== 'bid' || bids[pi]) return;
         bids[pi] = c;
+        open[pi] = false; // sofort wieder verdecken
         coins[pi] = coins[pi].filter((x) => x !== c);
-        ctx.sound('tap');
+        ctx.sound('drop');
         render();
-        if (bids.every((b) => b)) { phase = 'reveal'; busy = true; ctx.after(500, resolve); }
+        if (bids.every((b) => b)) { phase = 'reveal'; ctx.after(700, resolve); }
       }
       function resolve() {
-        const counts = {};
-        bids.forEach((b) => { counts[b] = (counts[b] || 0) + 1; });
-        const uniq = bids.map((b, i) => (counts[b] === 1 ? i : -1)).filter((i) => i >= 0);
-        let winner = -1;
-        if (uniq.length) {
-          winner = card > 0 ? uniq.reduce((a, i) => (bids[i] > bids[a] ? i : a)) : uniq.reduce((a, i) => (bids[i] < bids[a] ? i : a));
-        }
-        const all = pile.concat([card]);
-        if (winner >= 0) {
-          all.forEach((v) => { score[winner] += v; won[winner].push(v); });
-          pile = [];
-          ctx.sound(card > 0 ? 'good' : 'bad');
-          result = ctx.players[winner].name + (card > 0 ? ' kauft ' : ' muss nehmen: ') + all.map((v) => cardText(v) + (v > 0 ? '+' : '') + v).join(' ');
-        } else {
-          pile = all;
-          result = 'Gleichstand! Die Karte bleibt liegen';
-        }
-        render(winner);
-        ctx.after(2300, () => { busy = false; nextCard(); });
-      }
-      function render(winner) {
-        const v = card;
-        cardBox.className = 'sm-card ' + (v > 0 ? 'sheep' : 'fox');
-        cardBox.replaceChildren(el('div.sm-emoji', { html: Sym.h(cardText(v)) }), el('div.sm-val', { text: (v > 0 ? '+' : '') + v }));
-        pileBox.replaceChildren(...(pile.length ? [el('div.sm-pile-lbl', { text: 'Liegt noch:' }), ...pile.map((x) => el('span.sm-mini', { html: Sym.rich(cardText(x) + (x > 0 ? '+' : '') + x) }))] : []));
-        reveal.replaceChildren(...(phase === 'reveal' ? [...ctx.players.map((p, pi) => el('div.sm-bid' + (winner === pi ? '.win' : ''), { style: { '--pc': p.color } }, el('span', { text: p.name }), el('b', { text: String(bids[pi]) }))), el('div.sm-result', { html: Sym.rich(result) })] :
-          [el('div.sm-wait', { text: 'Runde ' + round + ' von 15 · ' + bids.filter(Boolean).length + ' von ' + n + ' haben geboten' })]));
-        ctx.setActive(null);
-        ctx.players.forEach((p, pi) => {
-          const u = ui[pi];
-          const open = phase === 'bid' && !bids[pi] && !p.cpu;
-          u.row.replaceChildren(...(open ? coins[pi].map((c) => el('button.sm-coin', { 'data-c': c, text: String(c) })) : []));
-          u.state.textContent = phase === 'bid' ? (bids[pi] ? '✓ geboten' : p.cpu ? 'überlegt…' : '') : '';
-          ctx.setScore(pi, score[pi] + ' 🐑');
-          ctx.setStatus(pi, open ? 'Wähle eine Münze' : '');
+        const uniq = bids.map((b, i) => (bids.filter((x) => x === b).length === 1 ? i : -1)).filter((i) => i >= 0);
+        const winner = !uniq.length ? -1 : uniq.reduce((a, i) => ((card > 0 ? bids[i] > bids[a] : bids[i] < bids[a]) ? i : a));
+        const all = pile.concat([card]), sum = all.reduce((a, v) => a + v, 0);
+        result = winner < 0 ? 'Gleichstand! Die Tiere bleiben im Gehege.' : ctx.players[winner].name + (card > 0 ? ' kauft: ' : ' muss nehmen: ') + all.map((v) => sign(v)).join(' und ');
+        ctx.sound('flap');
+        render(winner, true);
+        // erst die Steine umdrehen, dann das Ergebnis
+        ctx.after(900, () => {
+          if (winner >= 0) {
+            score[winner] += sum; pile = [];
+            ctx.sound(sum > 0 ? 'good' : 'bad');
+            pen.classList.add('gone');
+            ctx.fx.burst(pen, { n: 22, kind: 'star', colors: sum > 0 ? ['#ffffff', '#ffe14a', ctx.players[winner].color] : ['#ff8a2a', '#8a3a10', '#ffffff'], size: 8, speed: 380 });
+            ctx.fx.pop(ctx.bars[winner].root, sign(sum) + ' ' + animal(sum), { size: 40, color: sum > 0 ? '#c8ff8a' : '#ff9a7a' });
+          } else { pile = all; ctx.sound('bad'); ctx.fx.shake(pen); }
+          render(winner);
+          ctx.after(1700, nextCard);
         });
+      }
+      /** Tiere im Gehege verteilen. */
+      function herd() {
+        const k = Math.abs(card), pts = [];
+        for (let i = 0; i < k; i++) {
+          let best = null, bd = -1;
+          for (let t = 0; t < 24; t++) { // möglichst weit auseinander
+            const a = ctx.rng() * 6.283, r = Math.sqrt(ctx.rng()) * 33, x = 50 + Math.cos(a) * r, y = 47 + Math.sin(a) * r * 0.86;
+            const d = Math.min(99, Math.hypot(x - 50, y - 80) * 1.1, ...pts.map((p) => Math.hypot(p[0] - x, p[1] - y)));
+            if (d > bd) { bd = d; best = [x, y]; }
+          }
+          pts.push(best);
+        }
+        pts.sort((a, b) => a[1] - b[1]);
+        pen.className = 'sm-pen ' + (card > 0 ? 'sheep' : 'fox');
+        pen.replaceChildren(...pts.map(([x, y], i) => el('span.sm-animal', { html: Sym.h(animal(card)), style: { left: x + '%', top: y + '%', '--s': k > 6 ? 0.15 : k > 3 ? 0.19 : 0.27, '--d': i * 60 + 'ms', '--f': i % 2 ? -1 : 1 } })), el('b.sm-val', { text: sign(card) }));
+      }
+      function seat(pi) {
+        const p = ctx.players[pi], u = ui[pi], turn = phase === 'bid' && !bids[pi];
+        if (p.cpu) u.row.replaceChildren(el('span.sm-state', { text: turn ? 'überlegt …' : phase === 'bid' ? 'hat geboten' : '' }));
+        else if (!turn) u.row.replaceChildren(...coins[pi].map(() => el('i.sm-back')));
+        else if (open[pi]) u.row.replaceChildren(...coins[pi].map((c) => el('button.sm-coin', { 'data-c': c, text: String(c) })), el('button.sm-coin.sm-hide', { 'data-peek': '', title: 'Verdecken', html: Sym.h('auge') }));
+        else u.row.replaceChildren(el('button.bar-btn.go.sm-peek', { 'data-peek': '' }, el('span', { html: Sym.h('auge') }), el('span', { text: 'Steine ansehen' })), ...coins[pi].map(() => el('i.sm-back')));
+        u.row.classList.toggle('open', turn && open[pi]);
+        ctx.setScore(pi, score[pi]);
+        ctx.bars[pi].root.classList.toggle('active', turn && !p.cpu);
+      }
+      function render(winner, turning) {
+        pileBox.replaceChildren(...(pile.length ? [el('span', { text: 'Warten noch im Gehege:' }), ...pile.map((x) => el('span.sm-mini', { html: Sym.h(animal(x)) + ' ' + sign(x) }))] : []));
+        const mini = (v) => el('span.sm-rest' + (deck.includes(v) ? '' : v === card && phase === 'bid' ? '.now' : '.used'), { html: Sym.h(animal(v)), 'data-v': sign(v) });
+        left.replaceChildren(...HERD.filter((v) => v > 0).map(mini));
+        right.replaceChildren(...HERD.filter((v) => v < 0).map(mini));
+        const back = phase === 'bid';
+        reveal.replaceChildren(...ctx.players.map((p, pi) => el('div.sm-bid' + (back ? (bids[pi] ? '.back.in' : '.wait') : turning ? '.turn' : '') + (!turning && !back && winner === pi ? '.win' : ''), { style: { '--pc': p.color, '--pcd': p.dark, '--d': pi * 130 + 'ms' } }, el('b', { text: back ? (bids[pi] ? '✓' : '') : String(bids[pi]) }))),
+          el('div.sm-result', { text: back ? 'Zug ' + round + ' von ' + HERD.length + ', ' + bids.filter(Boolean).length + ' von ' + n + ' haben geboten' : turning ? 'Aufdecken!' : result }));
+        ctx.players.forEach((p, pi) => seat(pi));
       }
       nextCard();
     },

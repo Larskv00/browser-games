@@ -547,18 +547,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* Schafmarkt */
 .sm-table { display: grid; grid-template-rows: auto auto auto; justify-items: center; gap: 2cqh; }
-.sm-card { width: min(26cqw, 34cqh); aspect-ratio: 3 / 4; border-radius: 16px; display: grid; place-items: center; align-content: center; gap: 4px; box-shadow: 0 16px 40px -14px #000; }
-.sm-card.sheep { background: linear-gradient(160deg, #e9f6d2, #a7d36a); color: #2e4a1c; }
-.sm-card.fox { background: linear-gradient(160deg, #ffd9b8, #e07a3a); color: #5a2a0c; }
-.sm-emoji { font-size: min(12cqw, 15cqh); }
-.sm-val { font-size: min(6cqw, 8cqh); font-weight: 900; }
 .sm-pile { display: flex; gap: 6px; align-items: center; min-height: 28px; color: #dfe6ff; font-weight: 700; }
 .sm-mini { background: #ffffff1c; border-radius: 8px; padding: 2px 8px; }
 .sm-reveal { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; min-height: 54px; align-items: center; }
 .sm-bid { display: flex; flex-direction: column; align-items: center; padding: 6px 14px; border-radius: 12px; background: color-mix(in srgb, var(--pc) 35%, #10162a); border: 2px solid var(--pc); }
 .sm-bid b { font-size: 26px; }
 .sm-bid.win { box-shadow: 0 0 0 3px #fff, 0 0 20px var(--pc); }
-.sm-wait { color: #b8c3e6; font-weight: 600; }
 .sm-coins { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; max-width: 100%; }
 .sm-coin { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe59a, #e0a820); color: #5a3d00; font-weight: 900; font-size: 14px; border: 2px solid #b98400; }
 .side-left .sm-coin, .side-right .sm-coin { width: 27px; height: 27px; font-size: 12px; }
@@ -653,20 +647,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .bn-btn:disabled { opacity: .4; }
 
 /* Fruchtwalzen */
-.fw { position: absolute; inset: 0; display: grid; grid-template-columns: 1.4fr 1fr; grid-template-rows: 1fr auto; gap: 1.5cqh 2cqw; padding: 2cqh 2cqw; }
-.fw-reels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1cqw; align-items: center; }
-.fw-reel { aspect-ratio: .7; display: grid; place-items: center; border-radius: 12px; background: linear-gradient(#fbfaf6, #e9e2d0, #fbfaf6); font-size: min(6.5cqw, 12cqh); box-shadow: inset 0 6px 10px #0003, inset 0 -6px 10px #0003; border: 3px solid transparent; }
-.fw-reel.held { border-color: #ffd84d; box-shadow: 0 0 14px #ffd84d88, inset 0 6px 10px #0003; }
-.fw-reel.spin { animation: fw-spin .65s ease-out; }
-@keyframes fw-spin { 0% { transform: translateY(-30%); opacity: .2; filter: blur(3px); } 60% { filter: blur(1px); } 100% { transform: none; opacity: 1; } }
-.fw-spin { grid-column: 1; justify-self: center; padding: 1.4cqh 6cqw; font-size: min(3.6cqw, 6cqh); background: #ff6a2b; color: #fff; border-color: transparent; }
-.fw-spin:disabled { background: #ffffff20; color: #ffffff80; }
-.fw-sheet { grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; gap: .8cqh; justify-content: center; }
-.fw-row { display: flex; justify-content: space-between; padding: .8cqh 1.6cqw; border-radius: 10px; background: #ffffff14; font-weight: 700; font-size: min(2.8cqw, 4.6cqh); }
-.fw-row b { color: #ffd84d; }
-.fw-row.zero b { color: #ffffff60; }
-.fw-row.used { background: #ffffff08; color: #ffffff70; }
-.fw-row.used b { color: #b8ffd5; }
+.fw { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, min(55cqw, 122cqh)) minmax(0, min(38cqw, 110cqh)); justify-content: center; align-items: center; gap: 2.6cqw; padding: 1.6cqh 1.4cqw; }
+.fw-sheet { display: flex; flex-direction: column; justify-content: center; }
 
 /* ---------------------------------------------------------------- Phase 7: Echtzeit */
 .arena-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
