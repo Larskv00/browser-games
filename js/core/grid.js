@@ -127,13 +127,12 @@
    */
   function swipe(st, area, fn) {
     const starts = new Map();
-    const flip = st.zone && st.zone.rot ? -1 : 1;
     st.tap(area, (e) => { starts.set(e.pointerId, [e.clientX, e.clientY]); });
     const end = (e) => {
       const s0 = starts.get(e.pointerId);
       if (!s0) return;
       starts.delete(e.pointerId);
-      const dx = (e.clientX - s0[0]) * flip, dy = (e.clientY - s0[1]) * flip;
+      const [dx, dy] = U.unrotate(e.clientX - s0[0], e.clientY - s0[1], st.zone ? st.zone.rot : 0);
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 24 || st.finished) return;
       fn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     };

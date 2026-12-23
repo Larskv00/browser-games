@@ -54,6 +54,13 @@
     return next;
   }
 
+  /** Bildschirm-Vektor in die Richtung eines gedrehten Bereichs umrechnen (rot in Grad). */
+  function unrotate(dx, dy, rot) {
+    if (!rot) return [dx, dy];
+    const a = -rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [dx * c - dy * s, dx * s + dy * c];
+  }
+
   /* ---------- Sound: kurze, selbst erzeugte Töne (keine Audiodateien) ---------- */
   let audioCtx = null;
   let muted = false;
@@ -95,5 +102,5 @@
   }
   function isMuted() { return muted; }
 
-  window.U = { el, rng, sound, setMuted, isMuted };
+  window.U = { el, rng, unrotate, sound, setMuted, isMuted };
 })();

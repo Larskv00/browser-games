@@ -4,7 +4,9 @@
  *  - Spielerwahl (1 bis 4, optional Computer-Gegner)
  *  - zwei Tisch-Layouts:
  *      'board' = gemeinsames Spielfeld in der Mitte, Spielerleisten an den Seiten (zum Spieler gedreht)
- *      'zones' = jeder Spieler hat einen eigenen Bereich (obere Bereiche um 180° gedreht)
+ *      'zones' = jeder Spieler hat einen eigenen Bereich, wie am Originaltisch: unten und oben in der Mitte,
+ *                links und rechts um 90° gedreht; auf schmalen Bildschirmen übereinander
+ *  - gemalte Kulisse, Material der Anzeigen und Logo je Spiel (js/art)
  *  - Punkte, Status, Ergebnis-Anzeige, Aufräumen von Timern und Listenern
  */
 (function () {
@@ -26,13 +28,29 @@
     4: ['bottom', 'left', 'top', 'right'],
   };
 
-  // Bereiche für das Zonen-Layout (Anteile vom Bildschirm), rot = Drehung in Grad
-  const ZONES = {
-    1: [{ x: 0, y: 0, w: 1, h: 1, rot: 0 }],
-    2: [{ x: 0, y: 0.5, w: 1, h: 0.5, rot: 0 }, { x: 0, y: 0, w: 1, h: 0.5, rot: 180 }],
-    3: [{ x: 0, y: 0.5, w: 0.5, h: 0.5, rot: 0 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5, rot: 0 }, { x: 0, y: 0, w: 1, h: 0.5, rot: 180 }],
-    4: [{ x: 0, y: 0.5, w: 0.5, h: 0.5, rot: 0 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5, rot: 0 }, { x: 0.5, y: 0, w: 0.5, h: 0.5, rot: 180 }, { x: 0, y: 0, w: 0.5, h: 0.5, rot: 180 }],
-  };
+  /**
+   * Bereiche für das Zonen-Layout in Pixeln, rot = Drehung in Grad.
+   * Breiter Tisch: Mitte unten und oben, dazu die Seiten. Freie Seiten werden zu Schmuckflächen (free).
+   */
+  function zoneRects(n, W, H, full) {
+    const wide = W >= H * 1.4;
+    const stack = [{ x: 0, y: H / 2, w: W, h: H / 2, rot: 0 }, { x: 0, y: 0, w: W, h: H / 2, rot: 180 }];
+    if (n === 1) return { z: [{ x: 0, y: 0, w: W, h: H, rot: 0 }], free: [] };
+    if (n === 2) {
+      const cw = Math.round(Math.max(H * 1.15, W * 0.62)), sw = (W - cw) / 2;
+      if (!wide || full || sw < 90) return { z: stack, free: [] };
+      return { z: stack.map((r) => Object.assign(r, { x: sw, w: cw })), free: [{ x: 0, y: 0, w: sw, h: H, rot: 90 }, { x: W - sw, y: 0, w: sw, h: H, rot: -90 }] };
+    }
+    if (wide) {
+      const sw = Math.round(Math.min(W * 0.29, H * 0.54)), cw = W - 2 * sw;
+      const L = { x: 0, y: 0, w: sw, h: H, rot: 90 }, R = { x: W - sw, y: 0, w: sw, h: H, rot: -90 };
+      const m = stack.map((r) => Object.assign(r, { x: sw, w: cw }));
+      return n === 3 ? { z: [m[0], L, m[1]], free: [R] } : { z: [m[0], L, m[1], R], free: [] };
+    }
+    const w = W / 2, h = H / 2;
+    if (n === 3) return { z: [{ x: 0, y: h, w, h, rot: 0 }, { x: w, y: h, w, h, rot: 0 }, { x: 0, y: 0, w: W, h, rot: 180 }], free: [] };
+    return { z: [{ x: 0, y: h, w, h, rot: 0 }, { x: w, y: h, w, h, rot: 0 }, { x: w, y: 0, w, h, rot: 180 }, { x: 0, y: 0, w, h, rot: 180 }], free: [] };
+  }
 
   const games = [];
   let root = null;
@@ -163,7 +181,18 @@
     stopCurrent();
     root.innerHTML = '';
     const stage = el('div.stage' + (players.length === 1 ? '.solo' : ''), { 'data-game': game.id, style: { '--accent': game.accent || '#7c5cff' } });
+    const sceneEl = el('canvas.scene');
+    stage.appendChild(sceneEl);
     root.appendChild(stage);
+    Themes.apply(stage, game.id);
+    Sym.installSet(game.id);
+    /** Kulisse neu malen; beim Ziehen am Fenster erst, wenn es ruht. */
+    let sceneTimer = 0;
+    const scene = (geo, now) => {
+      clearTimeout(sceneTimer);
+      const go = () => Scenes.paint(sceneEl, game.id, geo);
+      if (now) go(); else sceneTimer = setTimeout(go, 160);
+    };
 
     const cleanups = [];
     let over = false;
@@ -251,8 +280,8 @@
 
     let seats = [];
     const layout = game.layout || 'board';
-    if (layout === 'zones') seats = buildZones(stage, players, ctx);
-    else seats = buildBoard(stage, players, ctx);
+    if (layout === 'zones') seats = buildZones(stage, players, ctx, scene, game);
+    else seats = buildBoard(stage, players, ctx, scene, game);
 
     function seatsTop() { return players.length > 1; }
 
@@ -265,6 +294,7 @@
       game, ctx,
       destroy() {
         over = true;
+        clearTimeout(sceneTimer);
         cleanups.splice(0).forEach((f) => { try { f(); } catch (e) { console.error(e); } });
         if (instance && instance.destroy) instance.destroy();
       },
@@ -279,10 +309,12 @@
 
   /* ---------------------------------------------------- Brett-Layout (board) */
 
-  function buildBoard(stage, players, ctx) {
+  function buildBoard(stage, players, ctx, scene, game) {
     const sides = BOARD_SIDES[players.length];
     const center = el('div.center');
     stage.appendChild(center);
+    const marks = ['a', 'b'].map((k) => el('div.corner-logo.' + k, { html: Themes.logo(game.id) }));
+    marks.forEach((m) => stage.insertBefore(m, center));
     const seats = players.map((p, i) => {
       const side = sides[i];
       const scoreEl = el('div.bar-score', { text: '' });
@@ -296,32 +328,47 @@
       return { root: rootEl, inner, side, scoreEl, statusEl, controls };
     });
 
-    function relayout() {
+    function relayout(ev) {
       const W = stage.clientWidth;
       const H = stage.clientHeight;
       const B = Math.round(Math.min(104, Math.max(66, Math.min(W, H) * 0.12)));
       stage.style.setProperty('--bar', B + 'px');
       const has = { top: false, bottom: false, left: false, right: false };
       seats.forEach((s) => { has[s.side] = true; });
+      // Auf breiten Tischen gehen die Seitenleisten über die volle Höhe, sonst die Leisten unten und oben über die volle Breite
+      const tall = has.left && W > H * 1.2, L = tall ? B : 0, R = tall && has.right ? B : 0;
       center.style.top = (has.top ? B : 0) + 'px';
       center.style.bottom = (has.bottom ? B : 0) + 'px';
       center.style.left = (has.left ? B : 0) + 'px';
       center.style.right = (has.right ? B : 0) + 'px';
       seats.forEach((s) => {
         const r = s.root.style;
-        const iw = (s.side === 'left' || s.side === 'right') ? H - (has.top ? B : 0) - (has.bottom ? B : 0) : W;
+        const iw = (s.side === 'left' || s.side === 'right') ? H - (!tall && has.top ? B : 0) - (!tall && has.bottom ? B : 0) : W - L - R;
         s.inner.style.width = iw + 'px';
         s.inner.style.height = B + 'px';
-        if (s.side === 'bottom') Object.assign(r, { left: '0px', right: '0px', bottom: '0px', height: B + 'px', top: '', width: '' });
-        if (s.side === 'top') Object.assign(r, { left: '0px', right: '0px', top: '0px', height: B + 'px', bottom: '', width: '' });
+        if (s.side === 'bottom') Object.assign(r, { left: L + 'px', right: R + 'px', bottom: '0px', height: B + 'px', top: '', width: '' });
+        if (s.side === 'top') Object.assign(r, { left: L + 'px', right: R + 'px', top: '0px', height: B + 'px', bottom: '', width: '' });
         if (s.side === 'left' || s.side === 'right') {
-          Object.assign(r, { top: (has.top ? B : 0) + 'px', height: iw + 'px', width: B + 'px', bottom: '' });
+          Object.assign(r, { top: (!tall && has.top ? B : 0) + 'px', height: iw + 'px', width: B + 'px', bottom: '' });
           r.left = s.side === 'left' ? '0px' : '';
           r.right = s.side === 'right' ? '0px' : '';
           s.inner.style.left = ((B - iw) / 2) + 'px';
           s.inner.style.top = ((iw - B) / 2) + 'px';
         }
       });
+      stage.style.setProperty('--exx', (tall ? B + 8 : 8) + 'px');
+      stage.style.setProperty('--exy', (tall ? B + 8 : 8) + 'px');
+      const cw = W - (has.left ? B : 0) - (has.right ? B : 0), ch = H - (has.top ? B : 0) - (has.bottom ? B : 0);
+      // Logos in den freien Ecken neben dem Spielfeld
+      const room = (cw - Math.min(cw, ch)) / 2;
+      marks.forEach((m, i) => {
+        const w = Math.min(room * 0.72, H * 0.3);
+        m.hidden = room < 110 || (i === 1 && players.length < 2);
+        Object.assign(m.style, { width: w + 'px', left: '', right: '', top: '', bottom: '' });
+        const off = room * 0.08 + (has.left ? B : 0), up = B + H * 0.02;
+        if (i === 0) Object.assign(m.style, { left: off + 'px', bottom: up + 'px' }); else Object.assign(m.style, { right: off + 'px', top: up + 'px' });
+      });
+      scene({ W, H, panels: [{ x: 0, y: 0, w: W, h: H, rot: 0, seat: 0 }], board: { cx: (has.left ? B : 0) + cw / 2, cy: (has.top ? B : 0) + ch / 2, s: Math.min(cw, ch), w: cw, h: ch } }, !ev);
     }
     relayout();
     ctx.on(window, 'resize', relayout);
@@ -332,22 +379,55 @@
 
   /* ---------------------------------------------------- Zonen-Layout (zones) */
 
-  function buildZones(stage, players, ctx) {
-    const defs = ZONES[players.length];
+  function buildZones(stage, players, ctx, scene, game) {
+    const theme = Themes.get(game.id);
     const seats = players.map((p, i) => {
-      const d = defs[i];
       const scoreEl = el('div.zone-score', { text: '' });
       const statusEl = el('div.zone-status');
       const body = el('div.zone-body');
       const head = el('div.zone-head', el('div.bar-name', el('span.seat-dot'), el('span', { text: p.name + (p.cpu ? ' 🤖' : '') })), statusEl, scoreEl);
-      const inner = el('div.zone-inner' + (d.rot ? '.rot' : ''), body, head);
-      const rootEl = el('div.zone', {
-        style: { left: d.x * 100 + '%', top: d.y * 100 + '%', width: d.w * 100 + '%', height: d.h * 100 + '%', '--pc': p.color, '--pcd': p.dark },
-        'data-seat': i,
-      }, inner);
+      const inner = el('div.zone-inner', body, head);
+      const rootEl = el('div.zone', { style: { '--pc': p.color, '--pcd': p.dark }, 'data-seat': i }, inner);
       stage.appendChild(rootEl);
-      return { root: rootEl, inner, body, head, scoreEl, statusEl, rot: d.rot };
+      return { root: rootEl, inner, body, head, scoreEl, statusEl, rot: 0 };
     });
+    const free = [];
+
+    function relayout(ev) {
+      const W = stage.clientWidth, H = stage.clientHeight;
+      const g = zoneRects(players.length, W, H, theme.full);
+      const put = (node, r) => Object.assign(node.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      const turn = (node, r) => {
+        const side = Math.abs(r.rot) === 90, w = side ? r.h : r.w, h = side ? r.w : r.h;
+        Object.assign(node.style, { width: w + 'px', height: h + 'px', left: (r.w - w) / 2 + 'px', top: (r.h - h) / 2 + 'px', transform: r.rot ? 'rotate(' + r.rot + 'deg)' : '' });
+        return [w, h];
+      };
+      seats.forEach((s, i) => {
+        const r = g.z[i];
+        s.rot = r.rot;
+        put(s.root, r);
+        const [w, h] = turn(s.inner, r);
+        // Anzeige neben dem Spielfeld, wenn der Bereich breit genug ist, sonst als Leiste unten
+        const hud = Math.round(Math.min(170, Math.max(92, h * 0.2 + 46)));
+        const sym = !theme.full && w - 2 * hud >= h * 1.12, one = !theme.full && w - hud >= h * 1.05;
+        s.root.classList.toggle('hud-side', sym || one);
+        s.root.style.setProperty('--hud', hud + 'px');
+        s.root.style.setProperty('--hudr', (sym ? hud : 0) + 'px');
+        s.root.classList.toggle('small', h < 300 || w < 460);
+      });
+      free.splice(0).forEach((n) => n.remove());
+      g.free.forEach((r) => {
+        const inner = el('div.free-inner', el('div', { html: Themes.logo(game.id) }), el('p', el('b', { text: 'Platz frei' }), 'Beim nächsten Spiel mitmachen'));
+        const n = el('div.free-panel', inner);
+        put(n, r); turn(inner, r);
+        stage.insertBefore(n, seats[0].root);
+        free.push(n);
+      });
+      stage.style.setProperty('--tw', Math.min(520, g.z[0].w * 0.6) + 'px');
+      scene({ W, H, panels: g.z.map((r, i) => Object.assign({ seat: i }, r)).concat(g.free.map((r) => Object.assign({ seat: null }, r))), board: { cx: W / 2, cy: H / 2, s: Math.min(W, H) } }, !ev);
+    }
+    relayout();
+    ctx.on(window, 'resize', relayout);
     ctx.zones = seats;
     return seats;
   }
