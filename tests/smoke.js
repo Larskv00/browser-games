@@ -165,7 +165,7 @@ const WINDOWS = +process.env.WINDOWS || 8;
   });
   // Phase 4: Puzzles, je 2 Spieler, zufällige Tipps und Wischer, dann „Fertig“
   const PUZZLES = ['verdoppler', 'wuerfelfusion', 'schiebebild', 'blockraster', 'symbolreihen', 'fruchtgruppen', 'wollknaeuel', 'kristallkette', 'murmelfall',
-    'bonbongarten', 'dreierkette', 'auftragsmatch', 'pharaonenschatz', 'schatzsuche', 'reihenschieber', 'steigflut', 'tempelbloecke', 'picknickkorb', 'mahjong'];
+    'bonbongarten', 'dreierkette', 'auftragsmatch', 'schatzsuche', 'reihenschieber', 'steigflut', 'tempelbloecke', 'picknickkorb', 'mahjong'];
   for (const id of PUZZLES) {
     job(id, async ({ page, setup, waitResult, W, activeSeat }) => {
       await setup(id, 2, []);
@@ -222,6 +222,26 @@ const WINDOWS = +process.env.WINDOWS || 8;
     const tgt = await page.$('.bg-point.tgt .bg-hit');
     if (tgt) { await tgt.click({ force: true }); await W(200); }
     check('Backgammon: Stein gezogen (Zurück-Knopf sichtbar)', !!(await page.$('.bar[data-seat="' + a + '"] .bar-btn:not([hidden])')) && (await page.$$eval('.bar[data-seat="' + a + '"] .bar-btn:not([hidden])', (bs) => bs.some((x) => x.textContent === '↶'))));
+  });
+  // Pharaonenschatz: Einschieben, Hand wird ersetzt, Punkte stimmen mit den Linien überein
+  job('pharaonenschatz Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
+    await setup('pharaonenschatz', 2);
+    await page.waitForSelector('.bar.active');
+    await W(700);
+    const best = await page.evaluate(() => {
+      const G = Table.current().instance, g = G.grid(), k = G.hand[0].k;
+      // einen sicheren Treffer vorbereiten: zwei gleiche unter der Einschubstelle
+      g.forEach((row, r) => row.forEach((t, c) => { t.k = (r * 2 + c) % 5 === k ? 5 : (r * 2 + c) % 5; if (t.k === k) t.k = (k + 1) % 6; }));
+      g[0][3].k = k; g[1][3].k = k;
+      return [k, Grid.lines(g).length];
+    });
+    await page.click('.ph-arrow.down[data-i="3"]');
+    await W(1100);
+    const VAL = [10, 15, 20, 25, 30, 40];
+    const sc = +(await page.textContent('.bar[data-seat="0"] .bar-score'));
+    check('Pharaonenschatz: drei gleiche nach dem Einschieben zählen (' + sc + ')', best[1] === 0 && sc >= VAL[best[0]] * 3);
+    await page.waitForFunction(() => document.querySelector('.bar.active')?.dataset.seat === '1', null, { timeout: 9000 }).catch(() => {});
+    check('Pharaonenschatz: der Nächste ist dran', (await activeSeat()) === '1');
   });
   // Laufspiele
   for (const id of ['weltreise', 'parchis', 'sternenreise']) {
@@ -402,13 +422,14 @@ const WINDOWS = +process.env.WINDOWS || 8;
   job('bingo Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('bingo', 1, []);
     await W(1600);
-    const ball = await page.$eval('.bn-ball', (e) => e.textContent.split(' ')[1]);
-    const cellNums = await page.$$eval('.bn-cell', (cs) => cs.map((c) => c.textContent));
-    const idx = cellNums.indexOf(ball);
-    if (idx >= 0) { await page.click('.bn-cell[data-i="' + idx + '"]'); await W(100); check('Bingo: gezogene Zahl markiert', (await page.$$('.bn-cell.on')).length === 2); }
-    else { const wrong = cellNums.findIndex((v) => v !== '★'); await page.click('.bn-cell[data-i="' + wrong + '"]'); await W(100); check('Bingo: nicht gezogene Zahl bleibt frei', (await page.$$('.bn-cell.on')).length === 1); }
-    await page.click('.bn-btn'); await W(100);
-    check('Bingo: falsches Bingo sperrt', await page.$eval('.bn-btn', (e) => e.disabled));
+    const ball = await page.$eval('.bn-ball b', (e) => e.textContent);
+    const c = '.bn-card[data-k="0"] ';
+    const cellNums = await page.$$eval(c + '.bn-cell', (cs) => cs.map((c) => c.textContent));
+    const idx = cellNums.indexOf(ball), wrong = cellNums.findIndex((v) => v !== '★' && v !== ball);
+    await page.click(c + '.bn-cell[data-i="' + wrong + '"]'); await W(100); check('Bingo: nicht gezogene Zahl bleibt frei', (await page.$$(c + '.bn-cell.on')).length === 1);
+    if (idx >= 0) { await page.click(c + '.bn-cell[data-i="' + idx + '"]'); await W(150); check('Bingo: gezogene Zahl markiert, 100 Punkte', (await page.$$(c + '.bn-cell.on')).length === 2 && (await page.textContent('.zone-score')) === '100'); }
+    await page.click(c + '.bn-btn'); await W(100);
+    check('Bingo: falsches Bingo sperrt nur diese Karte', (await page.$eval(c + '.bn-btn', (e) => e.disabled)) && !(await page.$eval('.bn-card[data-k="1"] .bn-btn', (e) => e.disabled)));
   });
   // Fruchtwalzen
   job('fruchtwalzen Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {

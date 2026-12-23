@@ -707,4 +707,25 @@
 .sr-skip { grid-column: 1 / -1; min-height: 44px; padding: 6px 14px; border: 0; border-radius: 12px; color: #fff; font: 400 calc(var(--c) * .3) 'Lilita One', system-ui; background: linear-gradient(180deg, #ff7a5a, #c81e2e); box-shadow: 0 3px 0 #6a0a14, 0 6px 12px #0008; }
 .sr-skip b { margin-left: .5em; padding: 0 .5em; border-radius: 1em; background: #0006; }
 .sr-skip:disabled { filter: grayscale(.8); opacity: .7; }
-@container (aspect-ratio < 1.1) { .sr { flex-direction: column; gap: 3cqh; --c: min(9.6cqh, 13cqw); } .sr-tray { grid-template-columns: repeat(4, auto); } .sr-info, .sr-skip { grid-column: auto; } }
+@container (aspect-ratio < 1.1) { .sr { flex-direction: column; gap: 3cqh; --c: min(9.6cqh, 11.5cqw); } .sr-skip { padding: 6px 8px; } .sr-tray { grid-template-columns: repeat(4, auto); } .sr-info, .sr-skip { grid-column: auto; } }
+
+/* Schatzsuche: Schätze und Auslass am unteren Rand */
+.m3-coin { display: grid; place-items: center; width: 94%; height: 94%; border-radius: 50%; font-size: calc(var(--cs) * .7); background: radial-gradient(circle, #fff6b0cc, #ffd21c55 55%, #0000 72%); animation: m3coin 1.2s ease-in-out infinite alternate; }
+@keyframes m3coin { to { filter: drop-shadow(0 0 6px #ffe14a) brightness(1.15); } }
+.m3-chest .gview-bg::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--cs)); background: linear-gradient(0deg, #ffd21c80, #ffd21c00); }
+
+/* Bingo: zwei Karten nebeneinander */
+.bn { grid-template-columns: auto auto auto; grid-template-rows: 1fr; justify-content: center; gap: 1cqh 2.4cqw; padding: 1cqh 1.5cqw; --bw: min(33cqw, 74cqh); }
+.bn-top { grid-row: 1; width: min(22cqw, 40cqh); }
+.bn-ball { flex: none; width: min(17cqw, 34cqh); }
+.bn-hist { max-width: 100%; box-sizing: border-box; }
+.bn-hist span { width: min(3.6cqw, 6.4cqh); height: min(3.6cqw, 6.4cqh); font-size: min(1.8cqw, 3.2cqh); }
+.bn-rest { padding: .1em .8em; border-radius: 1em; background: #0009; color: #fff; font: 400 min(2.4cqw, 4.8cqh) 'Lilita One', system-ui; }
+.bn-card { display: grid; justify-items: center; gap: 1.4cqh; }
+.bn-card .bn-grid { width: var(--bw); }
+.bn-card .bn-cell { aspect-ratio: 1.22; font-size: calc(var(--bw) * .078); }
+.bn-card .bn-l { width: calc(var(--bw) * .15); font-size: calc(var(--bw) * .1); margin: 0 0 calc(var(--bw) * .012); }
+.bn-card .bn-btn { grid-column: auto; margin: 0; padding: .5cqh calc(var(--bw) * .12) .8cqh; font-size: calc(var(--bw) * .092); }
+.bn-btn.won { opacity: 1; background: linear-gradient(180deg, #ffffff80, #fff0 46%), linear-gradient(180deg, #58d83a, #1c7a10); }
+.bn-cell.win { background: #ffe14a; animation: srhit .5s ease-in-out 2; }
+@container (aspect-ratio < 1.25) { .bn { grid-template-columns: auto auto; grid-template-rows: auto auto; align-content: center; --bw: min(46cqw, 52cqh); } .bn-top { grid-column: 1 / -1; width: auto; flex-direction: row; } .bn-ball { width: min(26cqw, 18cqh); } }

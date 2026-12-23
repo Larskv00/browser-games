@@ -19,81 +19,103 @@
     L.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
     return L;
   })();
+  const PRIZE = [500, 300, 200, 100], LAST = 5;
   const hasLine = (marked) => LINES.some((l) => l.every((i) => marked[i]));
 
   Table.register({
     id: 'bingo', name: 'Bingo', category: 'Glück', accent: '#ff5fa2',
     minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
     icon: svgBox('#5a1a3a', Array.from({ length: 9 }, (_, i) => '<rect x="' + (18 + (i % 3) * 22) + '" y="' + (18 + Math.floor(i / 3) * 22) + '" width="20" height="20" rx="4" fill="' + ([0, 4, 8].includes(i) ? '#ff5fa2' : '#fbfaf6') + '"/>').join('') + '<text x="50" y="58" font-size="11" font-weight="900" text-anchor="middle" fill="#fff">42</text>'),
-    description: 'Markiere die gezogenen Zahlen auf deiner Karte. Wer zuerst eine Reihe hat und Bingo ruft, gewinnt.',
+    description: 'Zwei Karten im Blick behalten: Markiere gezogene Zahlen, so schnell du kannst, und rufe Bingo.',
     rules: [
-      'Jeder hat eine eigene Karte mit 24 Zahlen und einem freien Feld in der Mitte.',
-      'Alle paar Sekunden wird eine Zahl gezogen. Tippe sie auf deiner Karte an, um sie zu markieren.',
-      'Hast du eine volle Reihe (waagerecht, senkrecht oder schräg), tippe schnell auf BINGO!',
-      'Ein falsches Bingo sperrt den Knopf für 8 Sekunden. Wer zuerst richtig Bingo ruft, gewinnt.',
+      'Jeder hat zwei Karten mit je 24 Zahlen und einem freien Feld in der Mitte.',
+      'Alle paar Sekunden wird eine Zahl gezogen. Tippe sie auf deinen Karten an: sofort 100 Punkte, etwas später 50, danach noch 20.',
+      'Hast du auf einer Karte eine volle Reihe (waagerecht, senkrecht oder schräg), tippe unter dieser Karte auf BINGO!',
+      'Das erste Bingo der Runde bringt ' + PRIZE[0] + ' Punkte, die nächsten ' + PRIZE.slice(1).join(', ') + '. Danach werden nur noch ' + LAST + ' Zahlen gezogen.',
+      'Ein falsches Bingo kostet 50 Punkte und sperrt den Knopf für 6 Sekunden.',
     ],
     start(ctx) {
-      const DRAW_MS = 3500;
+      const DRAW_MS = 3800;
       const bag = ctx.rng.shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
-      const called = new Set();
-      const history = [];
-      let over = false;
+      const calledAt = new Map(), history = [], prizes = PRIZE.slice();
+      let over = false, rest = -1, count = 0;
       const st = ctx.zones.map((z, pi) => {
-        const card = bingoCard(ctx.rng);
-        const marked = card.map((v) => v === 0);
-        const wrap = el('div.bn');
-        const top = el('div.bn-top');
-        const grid = el('div.bn-grid');
-        LETTERS.forEach((l, k) => grid.appendChild(el('div.bn-l.kugel', { text: l, style: { '--bc': BCOL[k] } })));
-        const cells = card.map((v, i) => { const c = el('div.bn-cell' + (v === 0 ? '.free' : ''), { 'data-i': i, text: v === 0 ? '★' : String(v) }); grid.appendChild(c); return c; });
-        const btn = el('button.bn-btn', { text: 'BINGO!' });
-        wrap.append(top, grid, btn);
+        const o = { pi, score: 0, cards: [] };
+        const wrap = el('div.bn'), top = el('div.bn-top');
+        wrap.appendChild(top);
+        for (let k = 0; k < 2; k++) {
+          const nums = bingoCard(ctx.rng);
+          const grid = el('div.bn-grid');
+          LETTERS.forEach((l, i) => grid.appendChild(el('div.bn-l.kugel', { text: l, style: { '--bc': BCOL[i] } })));
+          const cells = nums.map((v, i) => { const c = el('div.bn-cell' + (v === 0 ? '.free' : ''), { 'data-i': i, text: v === 0 ? '★' : String(v) }); grid.appendChild(c); return c; });
+          const btn = el('button.bn-btn', { text: 'BINGO!' });
+          const card = { k, nums, cells, btn, grid, marked: nums.map((v) => v === 0), lockUntil: 0, won: 0 };
+          ctx.tap(grid, (e) => { const c = e.target.closest('[data-i]'); if (c && !over && !ctx.players[pi].cpu) mark(o, card, +c.dataset.i); });
+          ctx.tap(btn, () => { if (!ctx.players[pi].cpu) callBingo(o, card); });
+          wrap.appendChild(el('div.bn-card', { 'data-k': k }, grid, btn));
+          o.cards.push(card);
+        }
         z.body.appendChild(wrap);
-        const o = { pi, card, marked, cells, top, btn, lockUntil: 0 };
-        ctx.tap(grid, (e) => {
-          const c = e.target.closest('[data-i]');
-          if (!c || over || ctx.players[pi].cpu) return;
-          mark(o, +c.dataset.i);
-        });
-        ctx.tap(btn, () => { if (!ctx.players[pi].cpu) callBingo(o); });
-        return o;
+        return Object.assign(o, { top });
       });
-      function mark(o, i) {
-        const v = o.card[i];
-        if (v === 0 || o.marked[i]) return;
-        if (!called.has(v)) { ctx.sound('bad'); o.cells[i].classList.remove('shake'); void o.cells[i].offsetWidth; o.cells[i].classList.add('shake'); return; }
-        o.marked[i] = true; ctx.sound('tap'); render();
+      function add(o, n, node) {
+        o.score = Math.max(0, o.score + n);
+        ctx.setScore(o.pi, o.score);
+        if (node) ctx.fx.pop(node, (n > 0 ? '+' : '−') + Math.abs(n), { color: n > 0 ? '#ffe14a' : '#ff8a8a', size: n >= 200 ? 44 : 22 });
       }
-      function callBingo(o) {
-        if (over) return;
-        if (performance.now() < o.lockUntil) { ctx.sound('bad'); return; }
-        if (hasLine(o.marked)) {
-          over = true;
-          ctx.sound('win');
+      function mark(o, card, i) {
+        const v = card.nums[i];
+        if (v === 0 || card.marked[i]) return;
+        if (!calledAt.has(v)) { ctx.sound('bad'); card.cells[i].classList.remove('shake'); void card.cells[i].offsetWidth; card.cells[i].classList.add('shake'); return; }
+        const t = performance.now() - calledAt.get(v);
+        card.marked[i] = true; ctx.sound('tap');
+        add(o, t < 2600 ? 100 : t < DRAW_MS * 1.6 ? 50 : 20, card.cells[i]);
+        render();
+      }
+      function callBingo(o, card) {
+        if (over || card.won) return;
+        if (performance.now() < card.lockUntil) { ctx.sound('bad'); return; }
+        const line = LINES.find((l) => l.every((i) => card.marked[i]));
+        if (!line) {
+          card.lockUntil = performance.now() + 6000;
+          ctx.sound('bad');
+          add(o, -50, card.btn);
           render();
-          ctx.finish({ winners: [o.pi], scores: st.map((x) => x.marked.filter(Boolean).length - 1), unit: 'markiert', note: 'Nach ' + history.length + ' Zahlen' });
           return;
         }
-        o.lockUntil = performance.now() + 8000;
-        ctx.sound('bad');
-        ctx.toast(ctx.players[o.pi].name + ': falscher Alarm!', 1200);
+        card.won = prizes.length > 1 ? prizes.shift() : prizes[0];
+        count++;
+        add(o, card.won, card.grid);
+        ctx.sound('win');
+        line.forEach((i, k) => ctx.after(k * 90, () => { card.cells[i].classList.add('win'); ctx.fx.burst(card.cells[i], { n: 10, kind: 'star', colors: ['#ffe14a', '#fff', BCOL[i % 5]], size: 7, speed: 280 }); }));
+        ctx.toast(ctx.players[o.pi].name + ': Bingo! +' + card.won, 1300);
+        if (rest < 0) rest = LAST;
         render();
+        if (count === st.length * 2) stop();
+      }
+      function stop() {
+        if (over) return;
+        over = true;
+        ctx.finish({ scores: st.map((o) => o.score), unit: 'Punkte', note: 'Nach ' + history.length + ' Zahlen, ' + count + ' Bingo.' });
       }
       function draw() {
         if (over) return;
-        if (!bag.length) { over = true; ctx.finish({ winners: [], note: 'Alle Zahlen gezogen' }); return; }
+        if (!bag.length || rest === 0) { stop(); return; }
+        if (rest > 0) rest--;
         const v = bag.pop();
-        called.add(v); history.push(v);
+        calledAt.set(v, performance.now()); history.push(v);
         ctx.sound('flap');
         render(true);
         st.forEach((o) => {
           if (!ctx.players[o.pi].cpu) return;
-          const i = o.card.indexOf(v);
-          if (i < 0) return;
-          ctx.after(700 + ctx.rng.int(1800), () => {
-            if (over) return;
-            mark(o, i);
-            if (hasLine(o.marked)) ctx.after(500 + ctx.rng.int(1500), () => callBingo(o));
+          o.cards.forEach((card, k) => {
+            const i = card.nums.indexOf(v);
+            if (i < 0) return;
+            ctx.after(1000 + k * 600 + ctx.rng.int(2800), () => {
+              if (over) return;
+              mark(o, card, i);
+              if (!card.won && hasLine(card.marked)) ctx.after(600 + ctx.rng.int(1800), () => callBingo(o, card));
+            });
           });
         });
       }
@@ -101,20 +123,27 @@
       ctx.every(500, () => render());
       function render(fresh) {
         const last = history[history.length - 1];
+        const now = performance.now();
         st.forEach((o) => {
-          const letter = last ? LETTERS[Math.floor((last - 1) / 15)] : '';
-          o.top.replaceChildren(
-            el('div.bn-ball.kugel' + (fresh ? '.fresh' : ''), { style: { '--bc': last ? BCOL[Math.floor((last - 1) / 15)] : '#8b94a6' } }, el('span', { text: last ? letter + ' ' : '' }), el('b', { text: last ? String(last) : '…' })),
-            el('div.bn-hist', history.slice(-6, -1).reverse().map((h) => el('span.kugel', { text: String(h), style: { '--bc': BCOL[Math.floor((h - 1) / 15)] } }))));
-          o.cells.forEach((c, i) => c.classList.toggle('on', o.marked[i]));
-          const locked = performance.now() < o.lockUntil;
-          o.btn.disabled = locked;
-          o.btn.classList.toggle('ready', hasLine(o.marked));
-          o.btn.textContent = locked ? 'gesperrt ' + Math.ceil((o.lockUntil - performance.now()) / 1000) + ' s' : 'BINGO!';
-          ctx.setScore(o.pi, o.marked.filter(Boolean).length - 1);
+          if (fresh || !o.top.firstChild) {
+            const letter = last ? LETTERS[Math.floor((last - 1) / 15)] : '';
+            o.top.replaceChildren(
+              el('div.bn-ball.kugel' + (fresh ? '.fresh' : ''), { style: { '--bc': last ? BCOL[Math.floor((last - 1) / 15)] : '#8b94a6' } }, el('span', { text: last ? letter + ' ' : '' }), el('b', { text: last ? String(last) : '…' })),
+              el('div.bn-hist', history.slice(-6, -1).reverse().map((h) => el('span.kugel', { text: String(h), style: { '--bc': BCOL[Math.floor((h - 1) / 15)] } }))),
+              el('div.bn-rest', { text: rest < 0 ? 'Zahl ' + history.length : rest === 0 ? 'Letzte Zahl!' : 'Noch ' + rest + (rest === 1 ? ' Zahl' : ' Zahlen') }));
+          }
+          o.cards.forEach((card) => {
+            card.cells.forEach((c, i) => c.classList.toggle('on', card.marked[i]));
+            const locked = now < card.lockUntil, ready = !card.won && hasLine(card.marked);
+            card.btn.disabled = locked || !!card.won;
+            card.btn.classList.toggle('ready', ready);
+            card.btn.classList.toggle('won', !!card.won);
+            card.btn.textContent = card.won ? 'Bingo! +' + card.won : locked ? 'gesperrt ' + Math.ceil((card.lockUntil - now) / 1000) + ' s' : 'BINGO!';
+          });
           ctx.setStatus(o.pi, ctx.players[o.pi].cpu ? 'markiert…' : '');
         });
       }
+      st.forEach((o) => ctx.setScore(o.pi, 0));
       render();
       ctx.after(1200, draw);
     },

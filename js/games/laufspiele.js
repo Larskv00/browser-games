@@ -1,4 +1,4 @@
-/* Laufspiele: Weltreise (mit 6 raus), Parchís (mit 5 raus, Bonusfelder), Sternenreise (eine Runde mit Ereignisfeldern), Burgsturm (Blocker versetzen). */
+/* Laufspiele: Weltreise (mit 6 raus), Parchís (mit 5 raus, Sperren, Bonusfelder), Sternenreise (eine Runde mit Ereignisfeldern), Burgsturm (Blocker versetzen). */
 (function () {
   'use strict';
   const { el } = U;
@@ -40,9 +40,10 @@
       const n = ctx.players.length;
       const seat = ctx.players.map((_, pi) => seatOf(ctx, pi));
       const GOAL = cfg.goalInside ? T + L : T + L - 1; // höchster Fortschritt
-      const pieces = ctx.players.map(() => [-1, -1, -1, -1]);
+      const pieces = ctx.players.map(() => [cfg.oneOut ? 0 : -1, -1, -1, -1]);
       const safeSet = new Set();
       if (cfg.safe) for (let sIdx = 0; sIdx < 4; sIdx++) { safeSet.add(B.start(sIdx)); safeSet.add((B.start(sIdx) + B.Q - 3 + T) % T); safeSet.add((B.start(sIdx) + 7) % T); }
+      let walkers = [];
       let turn = ctx.rng.int(n), values = [], vSel = 0, phase = 'roll', tries = 0, doublesRun = 0, busy = false, lastPiece = null, fresh = false;
       let shownDice = [];
 
@@ -182,6 +183,10 @@
             s('circle', { r: 0.62, class: 'rc-hit' }),
             Kit.pawn(svg, 0.42, p.color, 'rc-body')));
         }));
+        walkers.splice(0).forEach((w) => {
+          const node = layer.querySelector('[data-piece="' + w.pi + ':' + w.k + '"]'), end = posOf(w.pi, w.k), mid = (p) => [p[0] + 0.5, p[1] + 0.5];
+          if (w.late) Brett.walk(node, [w.pts[0], w.pts[0], w.pts[0], end].map(mid), { ms: 200, hop: 0 }); else Brett.walk(node, (w.pts.length > 1 ? w.pts : w.pts.concat([end])).map(mid), { ms: w.pts.length > 1 ? 90 : 450 });
+        });
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           const u = ui[pi];
@@ -218,14 +223,15 @@
         if (cfg.sumExit && d.length === 2 && d[0] + d[1] === cfg.exitOn) values.push({ n: 0, sum: true, label: d[0] + '+' + d[1] });
         vSel = 0;
         const again = cfg.dice === 1 ? d[0] === 6 : d[0] === d[1];
-        if (cfg.dice === 2) {
+        if (cfg.triple) {
           doublesRun = again ? doublesRun + 1 : 0;
           if (doublesRun === 3) {
             doublesRun = 0;
             if (lastPiece && lastPiece.pi === turn && pieces[turn][lastPiece.k] >= 0 && pieces[turn][lastPiece.k] < T) {
+              walkers.push({ pi: turn, k: lastPiece.k, pts: [posOf(turn, lastPiece.k)] });
               pieces[turn][lastPiece.k] = -1;
-              ctx.toast('Dritter Pasch! Eine Figur muss zurück', 1600);
-            } else ctx.toast('Dritter Pasch!', 1400);
+              ctx.toast('Dritte 6! Die Figur muss zurück ins Haus', 1600);
+            } else ctx.toast('Dritte 6! Der Nächste ist dran', 1400);
             ctx.sound('bad');
             values = []; phase = 'roll'; render();
             busy = true; ctx.after(1400, () => { busy = false; nextTurn(false); });
@@ -279,12 +285,15 @@
         if (!v.bonus && !v.sum) values = values.filter((x) => !x.sum);
       }
       function play(m) {
-        const pi = turn;
+        const pi = turn, was = pieces[pi][m.k];
+        const pts = [posOf(pi, m.k)];
+        for (let q = Math.max(0, was + 1); q <= m.to; q++) { pieces[pi][m.k] = q; pts.push(posOf(pi, m.k)); }
         pieces[pi][m.k] = m.to;
+        walkers.push({ pi, k: m.k, pts });
         lastPiece = { pi, k: m.k };
         consume(m.value);
         if (m.capture.length) {
-          m.capture.forEach((o) => { pieces[o.pi][o.k] = -1; });
+          m.capture.forEach((o) => { walkers.push({ pi: o.pi, k: o.k, pts: [posOf(o.pi, o.k)], late: pts.length }); pieces[o.pi][o.k] = -1; });
           ctx.sound('boom');
           ctx.toast(ctx.players[pi].name + ' schlägt ' + ctx.players[m.capture[0].pi].name + (cfg.captureBonus ? ' (+' + cfg.captureBonus + ')' : ''), 1300);
           if (cfg.captureBonus) values.push({ n: cfg.captureBonus, bonus: true });
@@ -378,15 +387,15 @@
     id: 'parchis', name: 'Parchís', category: 'Brett', accent: '#e0a33a',
     minPlayers: 2, maxPlayers: 4, defaultPlayers: 4, cpu: true, layout: 'board',
     icon: svgBox('#f1e2c0', '<rect x="40" y="10" width="20" height="80" fill="#fff"/><rect x="10" y="40" width="80" height="20" fill="#fff"/><rect x="10" y="10" width="28" height="28" rx="6" fill="#ff4f6d"/><rect x="62" y="10" width="28" height="28" rx="6" fill="#35d07f"/><rect x="10" y="62" width="28" height="28" rx="6" fill="#3da5ff"/><rect x="62" y="62" width="28" height="28" rx="6" fill="#ffc83d"/><text x="50" y="56" font-size="16" text-anchor="middle" fill="#e0a33a">★</text>'),
-    description: 'Laufspiel mit zwei Würfeln: mit 5 raus, Schlagen bringt 20 Felder extra.',
+    description: 'Spanisches Laufspiel: mit 5 raus, Sperren bauen, Schlagen bringt 20 Felder extra.',
     rules: [
-      'Du würfelst mit zwei Würfeln und ziehst mit jedem Würfel eine Figur (auch zweimal dieselbe). Tippe einen Würfel an, um ihn auszuwählen, dann die Figur.',
-      'Mit einer 5 (oder zusammen 5) kommt eine Figur aus dem Haus.',
+      'Eine Figur steht schon auf dem Startfeld. Mit einer 5 kommt die nächste aus dem Haus.',
+      'Würfle und tippe die Figur an, die ziehen soll. Steht keine Figur auf der Strecke, darfst du bis zu dreimal würfeln.',
       'Schlägst du eine Figur, ziehst du sofort 20 Felder mit einer beliebigen Figur. Kommt eine Figur ins Ziel, gibt es 10 Felder.',
       'Auf Sternfeldern und Startfeldern wird nicht geschlagen. Zwei Figuren derselben Farbe bilden eine Sperre, die niemand passieren kann.',
-      'Bei einem Pasch würfelst du nochmal, beim dritten Pasch muss die zuletzt bewegte Figur zurück. Wer alle vier ins Ziel bringt, gewinnt.',
+      'Bei einer 6 würfelst du nochmal. Bei der dritten 6 am Stück muss die zuletzt bewegte Figur zurück ins Haus. Wer alle vier ins Ziel bringt, gewinnt.',
     ],
-    start: raceGame({ L: 7, dice: 2, exitOn: 5, sumExit: true, safe: true, blockades: true, captureBonus: 20, homeBonus: 10, goalInside: true, theme: 'parchis' }),
+    start: raceGame({ L: 7, dice: 1, exitOn: 5, oneOut: true, threeTries: true, triple: true, safe: true, blockades: true, captureBonus: 20, homeBonus: 10, goalInside: true, theme: 'parchis' }),
   });
 
   /* ======================================================= Sternenreise */
