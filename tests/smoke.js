@@ -354,13 +354,20 @@ const WINDOWS = +process.env.WINDOWS || 8;
   });
   // Klopf-Poker
   job('klopfpoker Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
-    let a;
     await setup('klopfpoker', 2, []);
-    a = await activeSeat();
-    await page.click('.kp-stack[data-src="deck"]'); await W(150);
-    check('Klopf-Poker: 6 Karten nach dem Ziehen', (await page.$$('.bar[data-seat="' + a + '"] .card')).length === 6);
-    await page.click('.bar[data-seat="' + a + '"] .card[data-i="0"]'); await W(200);
-    check('Klopf-Poker: abgelegt, Zug gewechselt', (await activeSeat()) !== a);
+    await W(900);
+    const a = await activeSeat();
+    check('Klopf-Poker: Handkarten liegen verdeckt', (await page.$$('.bar .card.up')).length === 0);
+    await page.click('.bar[data-seat="' + a + '"] .pk-eye'); await W(100);
+    check('Klopf-Poker: nur eigene Karten sichtbar', (await page.$$('.bar .card.up')).length === 3);
+    await page.click('.bar[data-seat="' + a + '"] .card[data-i="0"]'); await W(100);
+    const tip = await page.$('.kq-cards .card:has(.kq-tip)') || await page.$('.kq-cards .card');
+    await tip.click(); await W(1500);
+    check('Klopf-Poker: Karte getauscht, Zug gewechselt, Hand wieder verdeckt', (await activeSeat()) !== a && (await page.$$('.bar .card.up')).length === 0);
+  });
+  job('klopfpoker', async ({ page, setup, waitResult }) => {
+    await setup('klopfpoker', 4, [0, 1, 2, 3]);
+    check('klopfpoker (4 Computer) endet mit Ergebnis', await waitResult(100000));
   });
   // Quiz
   job('quiz Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {

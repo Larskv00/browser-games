@@ -54,7 +54,7 @@
     'blackjack-duell': { skin: 'casino', logo: ['Black Jack\nDuell', { font: 'rye', fill: ['#fff2a8', '#e09a1c'], edge: '#1c0406' }], back: ['#1f2a5a', '#b8c4ff', 'raute'], cats: ['Karten'] },
     holdem: { tex: ['felt', 'leatherblack'], skin: 'casino', logo: ['Texas\nHold’em'.replace('’', ''), { font: 'rye', fill: ['#ffd23c', '#ff5a1c', '#c81414'], edge: '#1c0a04' }], back: ['#0f4a2c', '#d9c06a', 'raute'], cats: ['Karten', 'Top20'] },
     omaha: { tex: ['feltblue', 'leatherblack'], skin: 'casino', logo: ['Omaha', { font: 'rye', fill: ['#ffd23c', '#ff5a1c', '#c81414'], edge: '#1c0a04' }], back: ['#123f52', '#d9c06a', 'raute'], cats: ['Karten'] },
-    klopfpoker: { tex: ['feltred', 'leatherblack'], skin: 'casino', logo: ['Klopf\nPoker', { font: 'bangers', fill: ['#ffffff', '#ff8a8a', '#e01c2c'], edge: '#1c0406' }], back: ['#8a1622', '#ffb0a0', 'raute'], cats: ['Karten'] },
+    klopfpoker: { tex: ['feltred', 'leatherblack'], skin: 'casino', ratio: 9, logo: ['Klopf\nPoker', { font: 'bangers', fill: ['#ffffff', '#ff8a8a', '#e01c2c'], edge: '#1c0406' }], back: ['#8a1622', '#ffb0a0', 'raute'], cats: ['Karten'] },
 
     wuerfelblock: { tex: ['paper', 'grainred'], skin: 'wooddark', full: 1, logo: ['Würfel\nblock', { font: 'rye', fill: ['#ffe9b0', '#d08a3a'], edge: '#2a0f05' }], cats: ['Würfel', 'Top20', 'Klassiker'] },
     'wuerfelblock-turbo': { tex: ['paper'], skin: 'stone', full: 1, logo: ['Würfelblock\nTurbo', { font: 'black', fill: ['#f4f2ea', '#9a968a'], edge: '#1c1c18' }], cats: ['Würfel'] },

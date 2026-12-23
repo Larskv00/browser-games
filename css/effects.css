@@ -10,6 +10,8 @@
 @keyframes fxshake2 { 15% { translate: -12px 6px; } 35% { translate: 11px -6px; } 55% { translate: -7px 4px; } 75% { translate: 5px -2px; } }
 .fx-bump { animation: fxbump .36s ease-out; }
 @keyframes fxbump { 35% { scale: 1.38; filter: brightness(1.5); } }
+.card.fx-bump, .kq-cards .card.fx-bump { animation: cardbump .34s ease-out; z-index: 4; }
+@keyframes cardbump { 40% { scale: 1.13; filter: brightness(1.12); } }
 .gain { position: absolute; z-index: 8; pointer-events: none; font: 400 22px/1 'Lilita One', system-ui; color: #fff36a; -webkit-text-stroke: 4px #1c1204; paint-order: stroke fill; translate: -50% 0; animation: gainup 1.1s ease-out both; }
 .gain.minus { color: #ff8a8a; }
 @keyframes gainup { 0% { transform: translateY(0) scale(.5); opacity: 0; } 20% { transform: translateY(-20px) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
