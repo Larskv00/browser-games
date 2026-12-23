@@ -743,3 +743,11 @@
 .wf-tile .wf-back { color: #7dff7a; transform: rotateX(-180deg); background: linear-gradient(#0006, #0003), var(--tex-leather); box-shadow: 0 0 0 3px #2a1208, 0 0 0 5px #a8683a, 0 0 0 6px #1c0a04, inset 0 4px 10px #000c; }
 .wf-tile.done .wf-face { transform: rotateX(180deg); }
 .wf-tile.done .wf-back { transform: none; }
+
+/* Geisterlabyrinth: Wert der Schätze */
+.lb-vbox { fill: #1a2140; stroke: #ffffffa0; stroke-width: .02; }
+.lb-vbox.v50 { fill: #b0121e; } .lb-vbox.v40 { fill: #c05a00; } .lb-vbox.v30 { fill: #1c7a34; }
+.lb-val { font: 400 .2px 'Lilita One', system-ui; fill: #fff; text-anchor: middle; pointer-events: none; }
+.lb-goal { gap: 2px; padding: 2px 6px; }
+.lb-goal .lb-goal-t { font-size: 22px; }
+.qz-a.gone { visibility: hidden; }

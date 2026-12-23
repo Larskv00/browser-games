@@ -470,7 +470,7 @@ const WINDOWS = +process.env.WINDOWS || 8;
       return [...document.querySelectorAll('.db-card.own .db-sym')].findIndex((e) => mid.includes(e.textContent));
     });
     await page.locator('.db-card.own .db-sym').nth(dbIdx).click({ force: true }); await W(150);
-    check('Doppelblick: gemeinsames Symbol holt die Karte', (await page.$eval('.zone-score', (e) => e.textContent)) === '1');
+    check('Doppelblick: gemeinsames Symbol holt die Karte und bringt Punkte', (await page.$eval('.zone-score', (e) => parseInt(e.textContent, 10))) >= 50);
   });
   job('bollwerk Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('bollwerk', 2, [1]);

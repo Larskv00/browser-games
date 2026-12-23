@@ -11,7 +11,8 @@
   const rotCW = (m) => ((m << 1) | (m >> 3)) & 15;
   const DIRS = [[NB, -1, 0, SB], [EB, 0, 1, WB], [SB, 1, 0, NB], [WB, 0, -1, EB]];
   const TREASURES = ['💎', '👑', '🗝️', '💰', '🕯️', '📜', '🧪', '🦇', '🕷️', '🎃', '💀', '🔮', '🍄', '🦉', '🪙', '🧿'];
-  const M = 7;
+  const VALUES = [50, 50, 20, 40, 10, 20, 20, 10, 10, 30, 30, 40, 10, 30, 40, 20]; // Punkte je Schatz
+  const M = 7, TURNS = 10;
   function mazeSetup(rng) {
     const g = Array.from({ length: M }, () => Array(M).fill(null));
     const T = (m) => ({ m });
@@ -48,6 +49,22 @@
     }
     return seen;
   }
+  /** Kürzester Weg durch die Gänge als Liste von Feldern. */
+  function mazePath(g, from, to) {
+    const prev = new Map([[from[0] * M + from[1], null]]), q = [from];
+    while (q.length) {
+      const [r, c] = q.shift();
+      if (r === to[0] && c === to[1]) break;
+      for (const [bit, dr, dc, opp] of DIRS) {
+        const y = r + dr, x = c + dc, k = y * M + x;
+        if (y < 0 || y >= M || x < 0 || x >= M || prev.has(k) || !(g[r][c].m & bit) || !(g[y][x].m & opp)) continue;
+        prev.set(k, [r, c]); q.push([y, x]);
+      }
+    }
+    const out = [];
+    for (let p = to; p; p = prev.get(p[0] * M + p[1])) out.unshift(p);
+    return out;
+  }
   // Einschubplätze: {side, idx}; side 'top' schiebt Spalte idx nach unten usw.
   const SLOTS = [];
   [1, 3, 5].forEach((i) => { SLOTS.push({ side: 'top', i }, { side: 'bottom', i }, { side: 'left', i }, { side: 'right', i }); });
@@ -81,7 +98,7 @@
     const d = parts.join('');
     g.appendChild(s('path', { d, class: 'lb-path rim' })); g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.24, class: 'lb-hub rim' }));
     g.appendChild(s('path', { d, class: 'lb-path', stroke: Kit.tex(svg, 'cobble', 2.4, 'rgba(196,200,226,.34)') })); g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.2, class: 'lb-hub', fill: Kit.tex(svg, 'cobble', 2.4, 'rgba(196,200,226,.34)') }));
-    if (t != null) { g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.27, class: 'lb-spot' })); g.appendChild(Kit.sym(TREASURES[t], 0.5, 0.5, 0.52, 'lb-tr')); }
+    if (t != null) { g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.27, class: 'lb-spot' })); g.appendChild(Kit.sym(TREASURES[t], 0.5, 0.5, 0.52, 'lb-tr')); g.appendChild(s('rect', { x: 0.6, y: 0.7, width: 0.34, height: 0.24, rx: 0.08, class: 'lb-vbox v' + VALUES[t] })); g.appendChild(s('text', { x: 0.77, y: 0.885, class: 'lb-val', text: String(VALUES[t]) })); }
     return g;
   }
 
@@ -89,12 +106,12 @@
     id: 'geisterlabyrinth', name: 'Geisterlabyrinth', category: 'Brett', accent: '#9b5cff',
     minPlayers: 2, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'board',
     icon: svgBox('#24133f', '<path d="M20 30H50V50H80M35 30V80M50 50V80H80" stroke="#9b5cff" stroke-width="10" fill="none" stroke-linecap="round"/><text x="70" y="36" font-size="20" text-anchor="middle">👻</text><text x="26" y="80" font-size="14" text-anchor="middle">💎</text>'),
-    description: 'Schiebe die Gänge des Spukschlosses und erreiche deine Schätze zuerst.',
+    description: 'Schiebe die Gänge des Spukschlosses und schnapp dir die wertvollsten Schätze.',
     rules: [
-      'Du startest in deiner Ecke. In deiner Leiste siehst du deinen nächsten Schatz und die freie Gangkarte.',
-      'Tippe die freie Karte an, um sie zu drehen, dann einen gelben Pfeil am Rand: Die Karte wird hineingeschoben, am anderen Ende fällt eine heraus. Direkt zurückschieben ist verboten.',
+      'Du startest in deiner Ecke. Überall liegen Schätze, die 10 bis 50 Punkte wert sind. Jeder darf jeden Schatz holen.',
+      'Wer dran ist, hat die freie Gangkarte. Tippe sie an, um sie zu drehen, dann einen gelben Pfeil am Rand: Die Karte wird hineingeschoben, am anderen Ende fällt eine heraus. Direkt zurückschieben ist verboten.',
       'Danach tippst du ein grün markiertes Feld an, das über die Gänge erreichbar ist (oder deine eigene Figur, um stehen zu bleiben).',
-      'Wer zuerst seine 4 Schätze eingesammelt hat, gewinnt.',
+      'Liegt dort ein Schatz, gehört er dir. Sind alle Schätze weg oder war jeder ' + TURNS + '-mal dran, gewinnt die höchste Punktzahl.',
     ],
     mazeSetup, mazeReach, mazePush,
     start(ctx) {
@@ -103,11 +120,8 @@
       const CORNER = [[6, 0], [0, 0], [0, 6], [6, 6]];
       const setup = mazeSetup(ctx.rng);
       let state = { g: setup.g, spare: setup.spare, pos: ctx.players.map((_, pi) => CORNER[seat[pi]].slice()) };
-      const deck = ctx.rng.shuffle(TREASURES.map((_, i) => i));
-      const GOALS = 4;
-      const goals = ctx.players.map((_, pi) => deck.slice(pi * GOALS, pi * GOALS + GOALS));
-      const got = ctx.players.map(() => 0);
-      let turn = ctx.rng.int(n), phase = 'push', busy = false, lastSlot = null, reach = new Set(), flash = null;
+      const loot = ctx.players.map(() => []), score = ctx.players.map(() => 0);
+      let turn = (ctx.round - 1) % n, turnsLeft = TURNS * n, phase = 'push', busy = false, lastSlot = null, reach = new Set(), flash = null;
 
       const svg = Brett.svg('-1.1 -1.1 9.2 9.2', 'lb-board');
       svg.appendChild(s('rect', { x: -0.15, y: -0.15, width: 7.3, height: 7.3, rx: 0.3, class: 'lb-frame', fill: Kit.tex(svg, 'blocksnight', 4) }));
@@ -130,8 +144,7 @@
         if (c && phase === 'move') { const k = +c.dataset.cell; if (reach.has(k)) moveTo(k); else ctx.sound('bad'); }
       });
       const forbidden = (slot) => lastSlot && slot.i === lastSlot.i && slot.side === OPPOSITE[lastSlot.side];
-      const target = (pi) => goals[pi][got[pi]];
-      const findT = (g, t) => { for (let r = 0; r < M; r++) for (let c = 0; c < M; c++) if (g[r][c].t === t) return [r, c]; return null; };
+      const treasures = (g) => { const out = []; for (let r = 0; r < M; r++) for (let c = 0; c < M; c++) if (g[r][c].t != null) out.push([r, c, VALUES[g[r][c].t]]); return out; };
 
       function push(slot) {
         if (forbidden(slot)) { ctx.sound('bad'); ctx.toast('Direkt zurückschieben ist nicht erlaubt', 1200); return; }
@@ -142,43 +155,64 @@
         const p = state.pos[turn];
         reach = mazeReach(state.g, p);
         render();
+        slide(slot);
         if (ctx.players[turn].cpu) cpuMove();
       }
       function moveTo(k) {
-        const r = Math.floor(k / M), c = k % M;
+        const r = Math.floor(k / M), c = k % M, mover = turn, path = mazePath(state.g, state.pos[turn], [r, c]);
         state.pos[turn] = [r, c];
         ctx.sound('tap');
-        if (state.g[r][c].t === target(turn)) {
-          got[turn]++;
-          ctx.sound('good');
-          ctx.toast(ctx.players[turn].name + ' findet ' + TREASURES[state.g[r][c].t] + ' (' + got[turn] + '/' + GOALS + ')', 1300);
-          if (got[turn] >= GOALS) { phase = 'over'; render(); ctx.setActive(null); ctx.finish({ winners: [turn], scores: got.slice(), unit: 'Schätze' }); return; }
-        }
-        turn = (turn + 1) % n; phase = 'push'; reach = new Set(); flash = null;
+        phase = 'walk'; reach = new Set(); flash = null; busy = true;
         render();
-        if (ctx.players[turn].cpu) cpuPush();
+        const ms = Brett.walk(pawnLayer.querySelector('[data-pi="' + mover + '"]'), path.map(([a, b]) => [b + 0.5, a + 0.5]), { ms: 130, hop: 0.12 });
+        ctx.after(ms + 60, () => {
+          busy = false;
+          const t = state.g[r][c].t;
+          if (t != null) {
+            state.g[r][c] = { m: state.g[r][c].m };
+            loot[mover].push(t); score[mover] += VALUES[t];
+            ctx.sound('good');
+            const node = tileLayer.querySelector('[data-cell="' + k + '"]');
+            ctx.fx.pop(node, TREASURES[t] + ' +' + VALUES[t], { rot: ctx.seatRot(mover), color: '#ffe14a', size: 38 });
+            ctx.fx.burst(node, { n: 22, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[mover].color], size: 8, speed: 340 });
+          }
+          turnsLeft--;
+          if (turnsLeft <= 0 || (!treasures(state.g).length && state.spare.t == null)) {
+            phase = 'over'; render(); ctx.setActive(null);
+            ctx.finish({ scores: score.slice(), unit: 'Punkte', note: turnsLeft > 0 ? 'Alle Schätze sind gefunden.' : '' });
+            return;
+          }
+          turn = (turn + 1) % n; phase = 'push';
+          render();
+          if (ctx.players[turn].cpu) cpuPush();
+        });
+      }
+      /** Eingeschobene Reihe gleitet sichtbar weiter, Figuren darauf mit. */
+      function slide(slot) {
+        const { side, i } = slot, col = side === 'top' || side === 'bottom', d = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side];
+        for (let q = 0; q < M; q++) { const r = col ? q : i, c = col ? i : q; Brett.walk(tileLayer.querySelector('[data-cell="' + (r * M + c) + '"]'), [[c + d[0], r + d[1]], [c, r]], { ms: 300, hop: 0 }); }
+        ctx.players.forEach((_, pi) => { const [r, c] = state.pos[pi]; if (col ? c === i : r === i) Brett.walk(pawnLayer.querySelector('[data-pi="' + pi + '"]'), [[c + 0.5 + d[0], r + 0.5 + d[1]], [c + 0.5, r + 0.5]], { ms: 300, hop: 0 }); });
       }
       let cpuPlan = null;
       function cpuPush() {
         busy = true;
         ctx.after(700, () => {
           let best = null, bv = -Infinity;
-          const tgt = target(turn);
           for (let rot = 0; rot < 4; rot++) {
             let m = state.spare.m; for (let k = 0; k < rot; k++) m = rotCW(m);
             for (const slot of SLOTS) {
               if (forbidden(slot)) continue;
               const st2 = mazePush({ ...state, spare: { ...state.spare, m } }, slot);
               const rr = mazeReach(st2.g, st2.pos[turn]);
-              const tp = findT(st2.g, tgt);
-              let v, cell = st2.pos[turn][0] * M + st2.pos[turn][1];
-              if (tp && rr.has(tp[0] * M + tp[1])) { v = 1000; cell = tp[0] * M + tp[1]; }
-              else {
-                v = -Infinity;
-                const aim = tp || [3, 3];
-                for (const k of rr) { const d = -Brett.manhattan([Math.floor(k / M), k % M], aim); if (d > v) { v = d; cell = k; } }
+              const all = treasures(st2.g);
+              let v = -Infinity, cell = st2.pos[turn][0] * M + st2.pos[turn][1];
+              for (const [r, c, w] of all) if (rr.has(r * M + c) && 1000 + w > v) { v = 1000 + w; cell = r * M + c; }
+              if (v < 0) for (const k of rr) {
+                // nichts erreichbar: nahe an wertvolle Schätze heranrücken
+                const d = Math.max(-99, ...all.map(([r, c, w]) => w / 12 - Brett.manhattan([Math.floor(k / M), k % M], [r, c]) * 2));
+                if (d > v) { v = d; cell = k; }
               }
-              v += ctx.rng() * 0.3;
+              v += ctx.rng() * 0.8;
               if (v > bv) { bv = v; best = { rot, slot, cell }; }
             }
           }
@@ -195,11 +229,10 @@
 
       function render() {
         tileLayer.replaceChildren(); markLayer.replaceChildren(); arrowLayer.replaceChildren(); pawnLayer.replaceChildren();
-        const tgtNow = target(turn);
         for (let r = 0; r < M; r++) for (let c = 0; c < M; c++) {
           const t = state.g[r][c];
           const inFlash = flash && ((flash.side === 'top' || flash.side === 'bottom') ? c === flash.i : r === flash.i);
-          const g = tileSvg(svg, t.m, t.t, (t.t === tgtNow && !ctx.players[turn].cpu ? ' goal' : '') + (inFlash ? ' shifted' : ''));
+          const g = tileSvg(svg, t.m, t.t, (phase === 'move' && t.t != null && reach.has(r * M + c) ? ' goal' : '') + (inFlash ? ' shifted' : ''));
           g.setAttribute('transform', 'translate(' + c + ' ' + r + ')');
           g.setAttribute('data-cell', r * M + c);
           tileLayer.appendChild(g);
@@ -223,7 +256,7 @@
           const k = r * M + c;
           const idx = at[k] = (at[k] || 0) + 1;
           const off = [[0, 0], [0.18, 0.18], [-0.18, 0.18], [0.18, -0.18]][idx - 1];
-          pawnLayer.appendChild(s('g', { class: 'lb-ghost' + (pi === turn ? ' turn' : ''), 'data-cell': k, transform: 'translate(' + (c + 0.5 + off[0]) + ' ' + (r + 0.5 + off[1]) + ')' },
+          pawnLayer.appendChild(s('g', { class: 'lb-ghost' + (pi === turn ? ' turn' : ''), 'data-cell': k, 'data-pi': pi, transform: 'translate(' + (c + 0.5 + off[0]) + ' ' + (r + 0.5 + off[1]) + ')' },
             s('ellipse', { cx: 0.03, cy: 0.3, rx: 0.28, ry: 0.1, fill: 'rgba(0,0,0,.5)' }),
             s('path', { d: 'M-0.26 0.32V-0.08A0.26 0.28 0 0 1 0.26 -0.08V0.32L0.17 0.22L0.09 0.32L0 0.22L-0.09 0.32L-0.17 0.22Z', fill: Kit.rad(svg, [Art.lighter(p.color, 0.75), Art.lighter(p.color, 0.2), p.color, Art.darker(p.color, 0.35)], 0.4, 0.2, 0.95), class: 'lb-ghost-body' }),
             ...[-0.095, 0.095].flatMap((x) => [s('ellipse', { cx: x, cy: -0.07, rx: 0.075, ry: 0.095, fill: '#fff' }), s('circle', { cx: x + 0.015, cy: -0.055, r: 0.045, class: 'lb-eye' })]), s('ellipse', { cx: 0, cy: 0.1, rx: 0.05, ry: 0.04, class: 'lb-eye' })));
@@ -231,15 +264,17 @@
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           const u = ui[pi];
-          u.goal.replaceChildren(el('span.lb-goal-t', { html: got[pi] < GOALS ? Sym.h(TREASURES[target(pi)]) : '✓' }), el('span.lb-goal-n', { text: got[pi] + '/' + GOALS }));
+          u.goal.hidden = !loot[pi].length;
+          u.goal.replaceChildren(...loot[pi].slice(-6).map((t) => el('span.lb-goal-t', { html: Sym.h(TREASURES[t]) })));
           if (pi === turn) {
             const sv = Brett.svg('0 0 1 1', 'lb-spare-svg');
             sv.appendChild(tileSvg(sv, state.spare.m, state.spare.t));
             u.spare.replaceChildren(sv, el('span.lb-rot', { text: '↻' }));
             u.spare.hidden = phase !== 'push';
           } else u.spare.hidden = true;
-          ctx.setScore(pi, got[pi] + ' ' + (got[pi] ? '💎' : ''));
-          ctx.setStatus(pi, pi === turn ? (p.cpu ? 'ist dran…' : phase === 'push' ? 'Karte drehen und einschieben' : 'Ziehe zu einem grünen Feld') : '');
+          ctx.setScore(pi, score[pi]);
+          const mine = Math.ceil((turnsLeft - (pi - turn + n) % n) / n);
+          ctx.setStatus(pi, pi === turn && phase !== 'over' ? (p.cpu ? 'ist dran…' : phase === 'push' ? 'Karte drehen und einschieben' : phase === 'move' ? 'Ziehe zu einem grünen Feld' : '') : mine > 0 ? 'noch ' + mine + (mine === 1 ? ' Zug' : ' Züge') : '');
         });
       }
       render();

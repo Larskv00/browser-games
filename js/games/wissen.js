@@ -13,6 +13,7 @@
     description: '18 Fragen in 3 Stufen. Ab Stufe 2 wählt der Letzte die Kategorie, Stufe 3 zählt doppelt.',
     rules: [
       'Alle sehen dieselbe Frage im eigenen Bereich und tippen eine der vier Antworten an. Wer schneller richtig antwortet, bekommt mehr Punkte.',
+      'Eine falsche Antwort kostet 25 Punkte. Wartest du ab, verschwinden nach 7 und nach 11 Sekunden falsche Antworten.',
       'Stufe 1: 6 leichte Fragen aus allen Bereichen.',
       'Stufe 2 und 3: Vor jeder Frage wählt der Spieler mit den wenigsten Punkten eine von drei Kategorien. Stufe 3 ist schwer und zählt doppelt.',
       'Für jede Frage gibt es 15 Sekunden. Nach 18 Fragen gewinnt, wer die meisten Punkte hat.',
@@ -25,6 +26,7 @@
       cats.forEach((c) => [1, 2, 3].forEach((lv) => { pool[c + lv] = ctx.rng.shuffle(DB[c][lv].slice()); }));
       const scores = ctx.players.map(() => 0);
       const SEC = 15, PER = 6;
+      let gone = []; // schon verschwundene falsche Antworten
       let qi = -1, stage = 1, q = null, answers = [], picks = [], times = [], phase = 'idle', tStart = 0, chooser = -1, offer = [];
 
       const ui = ctx.zones.map((z, pi) => {
@@ -38,7 +40,7 @@
           const b = e.target.closest('[data-k]');
           if (!b || ctx.players[pi].cpu) return;
           if (phase === 'choose' && chooser === pi) { choose(offer[+b.dataset.k]); return; }
-          if (phase === 'ask' && picks[pi] == null) pick(pi, +b.dataset.k);
+          if (phase === 'ask' && picks[pi] == null && !gone.includes(+b.dataset.k)) pick(pi, +b.dataset.k);
         });
         return { head, question, btns };
       });
@@ -74,7 +76,7 @@
         answers = ctx.rng.shuffle(raw.slice(1));
         picks = ctx.players.map(() => null);
         times = ctx.players.map(() => 0);
-        phase = 'ask';
+        phase = 'ask'; gone = [];
         tStart = performance.now();
         ctx.sound('flap');
         render();
@@ -100,7 +102,8 @@
         phase = 'reveal';
         const right = answers.indexOf(q.right);
         picks.forEach((k, pi) => {
-          if (k === right) scores[pi] += Math.round((50 + 50 * Math.max(0, SEC - times[pi]) / SEC) * (stage === 3 ? 2 : 1));
+          if (k === right) scores[pi] += Math.round((20 + 80 * Math.max(0, SEC - times[pi]) / SEC) * (stage === 3 ? 2 : 1));
+          else if (k != null) scores[pi] = Math.max(0, scores[pi] - 25 * (stage === 3 ? 2 : 1));
         });
         ctx.sound(picks.some((k) => k === right) ? 'good' : 'bad');
         render();
@@ -110,6 +113,11 @@
         if (phase !== 'ask') return;
         const left = SEC - (performance.now() - tStart) / 1000;
         ui.forEach((u) => { const t = u.head.querySelector('.qz-time'); if (t) t.textContent = Math.max(0, Math.ceil(left)) + ' s'; });
+        if (gone.length < (left <= 4 ? 2 : left <= 8 ? 1 : 0)) {
+          const right = answers.indexOf(q.right), wrong = [0, 1, 2, 3].filter((k) => k !== right && !gone.includes(k));
+          gone.push(wrong.find((k) => !picks.includes(k)) ?? wrong[0]);
+          ctx.sound('flap'); render();
+        }
         if (left <= 0) reveal();
       });
 
@@ -130,6 +138,7 @@
               b.textContent = answers[k];
               let cls = 'qz-a';
               if (picks[pi] === k) cls += ' picked';
+              else if (gone.includes(k)) cls += ' gone';
               if (phase === 'reveal') { if (k === right) cls += ' right'; else if (picks[pi] === k) cls += ' wrong'; }
               b.className = cls;
             });

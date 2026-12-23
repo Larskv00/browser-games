@@ -10,7 +10,7 @@
   const CFG = {
     // kurze Punktespiele
     fruchtwalzen: S(5), farbjagd: S(5), flatterflug: S(5), 'memory-rennen': S(3), farbflut: S(3), kaestchen: S(3), bingo: S(4, [1, 2, 4, 6]),
-    symbolwuerfel: S(5), klopfpoker: S(5), reaktor: S(5), doppelblick: S(3), schlangen: S(3), rennen: S(3), wuerfelflitzer: S(1, [1, 2, 3]),
+    symbolwuerfel: S(5), klopfpoker: S(5), reaktor: S(3), doppelblick: S(3), schlangen: S(1, [1, 2, 3]), rennen: S(3), wuerfelflitzer: S(1, [1, 2, 3]),
     // Puzzles im eigenen Bereich
     solitaer: S(2, [1, 2, 3, 5]), 'solitaer-tipp': S(2, [1, 2, 3, 5]), teppich: S(3), golf: S(5), 'drei-tuerme': S(5), 'dschungeltuerme': S(1, [1, 2, 3]), paare: S(5), elf: S(5),
     verdoppler: S(1, [1, 2, 3, 5]), wuerfelfusion: S(3), schiebebild: S(3), blockraster: S(3), symbolreihen: S(1, [1, 2, 3]), fruchtgruppen: S(5), wollknaeuel: S(3), kristallkette: S(3), murmelfall: S(3),
@@ -18,7 +18,7 @@
     tempelbloecke: S(3), picknickkorb: S(3), mahjong: S(1, [1, 2, 3, 5]), sphero: S(3), blasen2048: S(3),
     // lange Partien mit eigener Zählung
     wuerfelblock: S(1, [1, 3, 5]), 'wuerfelblock-turbo': S(1, [1, 3, 5]), blackjack: S(1, [1, 2, 3]), 'blackjack-duell': S(1, [1, 2, 3]), holdem: S(1, [1, 2, 3]), omaha: S(1, [1, 2, 3]),
-    kartenkrieg: S(1, [1, 3, 5]), schafmarkt: S(3, [1, 3, 5]), quiz: S(3), fehlersuche: S(3), suchbild: S(3), einmaleins: S(3), bollwerk: S(1, [1, 3, 5]), kanonenboote: S(3), inkapfad: S(3, [1, 3, 5]),
+    kartenkrieg: S(1, [1, 3, 5]), schafmarkt: S(3, [1, 3, 5]), geisterlabyrinth: S(1, [1, 2, 3]), quiz: S(1, [1, 2, 3]), fehlersuche: S(1, [1, 2, 3]), suchbild: S(1, [1, 2, 3]), einmaleins: S(1, [1, 2, 3]), bollwerk: S(1, [1, 3, 5]), kanonenboote: S(3), inkapfad: S(3, [1, 3, 5]),
     backgammon: S(1, [1, 3, 5, 7], false),
   };
   const get = (id) => CFG[id] || W;

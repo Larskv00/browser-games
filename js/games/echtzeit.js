@@ -461,9 +461,9 @@
     rules: [
       'Links siehst du die Karte der Mitte, rechts deine eigene Karte.',
       'Beide Karten haben genau ein gleiches Symbol. Tippe es an!',
-      'Wer es zuerst findet, holt sich die Mittelkarte. Sie wird seine neue Karte.',
-      'Ein falsches Symbol sperrt dich für 1,5 Sekunden.',
-      'Sind alle Karten verteilt, gewinnt, wer die meisten gesammelt hat.',
+      'Wer es zuerst findet, holt sich die Mittelkarte. Sie wird seine neue Karte. Das bringt bis zu 150 Punkte, je schneller desto mehr.',
+      'Ein falsches Symbol kostet 25 Punkte und sperrt dich für 1,5 Sekunden.',
+      'Die letzten 6 Karten zählen doppelt. Sind alle verteilt, gewinnt die höchste Punktzahl.',
     ],
 
     start(ctx) {
@@ -474,8 +474,9 @@
       const deck = all.slice(0, total + n);
       const mine = ctx.players.map(() => deck.pop());
       let center = deck.pop();
-      const got = ctx.players.map(() => 0);
+      const got = ctx.players.map(() => 0), pts = ctx.players.map(() => 0);
       const lock = ctx.players.map(() => 0);
+      let shownT = performance.now();
       let done = false, startT = performance.now(), cpuTimers = [];
 
       function layoutCard(card, seed) {
@@ -512,12 +513,14 @@
         ui.forEach((u, pi) => {
           fill(u.cWrap, center, ctx.seed + deck.length * 13, pi);
           fill(u.mWrap, mine[pi], ctx.seed + pi * 7 + got[pi] * 101, pi);
-          ctx.setScore(pi, got[pi]);
-          ctx.setStatus(pi, deck.length + 1 + ' Karten übrig');
+          ctx.setScore(pi, pts[pi]);
+          ctx.setStatus(pi, left());
         });
+        shownT = performance.now();
         scheduleCpu();
       }
 
+      const left = () => deck.length + 1 + (deck.length ? ' Karten übrig' : ' Karte übrig') + (deck.length < 6 ? ' · zählt doppelt' : '');
       function scheduleCpu() {
         cpuTimers.forEach(clearTimeout);
         cpuTimers = [];
@@ -532,14 +535,17 @@
         if (s === common(center, mine[pi])) {
           ctx.sound('good');
           got[pi]++;
+          const p = Math.round((50 + 100 * Math.exp(-(performance.now() - shownT) / 7000)) * (deck.length < 6 ? 2 : 1));
+          pts[pi] += p;
+          ctx.fx.pop(ui[pi].cWrap, '+' + p, { color: '#ffe14a', size: 40 });
+          ctx.fx.burst(ui[pi].mWrap, { n: 16, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[pi].color], size: 8, speed: 340 });
           mine[pi] = center;
           ui[pi].box.classList.remove('hit'); void ui[pi].box.offsetWidth; ui[pi].box.classList.add('hit');
           if (!deck.length) {
             done = true;
-            ctx.setScore(pi, got[pi]);
-            const best = Math.max(...got);
+            ctx.setScore(pi, pts[pi]);
             const secs = Math.round((performance.now() - startT) / 1000);
-            ctx.finish({ scores: got, winners: got.map((v, i) => v === best ? i : -1).filter((i) => i >= 0), unit: 'Karten', note: n === 1 ? 'Zeit: ' + secs + ' Sekunden' : '' });
+            ctx.finish({ scores: pts.slice(), unit: 'Punkte', note: n === 1 ? 'Zeit: ' + secs + ' Sekunden' : 'Karten: ' + ctx.players.map((q, i) => q.name + ' ' + got[i]).join(', ') });
             return;
           }
           center = deck.pop();
@@ -547,10 +553,11 @@
         } else {
           ctx.sound('bad');
           lock[pi] = performance.now() + 1500;
+          pts[pi] = Math.max(0, pts[pi] - 25); ctx.setScore(pi, pts[pi]);
           if (sp) { sp.classList.add('wrong'); }
           ui[pi].box.classList.add('locked');
           ctx.setStatus(pi, 'Falsch! Kurz gesperrt');
-          ctx.after(1500, () => { ui[pi].box.classList.remove('locked'); ctx.setStatus(pi, deck.length + 1 + ' Karten übrig'); });
+          ctx.after(1500, () => { ui[pi].box.classList.remove('locked'); ctx.setStatus(pi, left()); });
         }
       }
 
