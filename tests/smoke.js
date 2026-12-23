@@ -367,6 +367,32 @@ const SHOTS = process.env.SHOTS || '';
   await page.click('.fw-row[data-r="8"]'); await W(200);
   check('Fruchtwalzen: Zeile eingetragen', (await page.$$('.fw-row.used')).length === 1);
 
+  // Phase 7: Echtzeit und Physik
+  for (const [id, cnt] of [['schlangen', 4], ['reaktor', 3], ['doppelblick', 4], ['laserhockey', 4], ['billard', 2], ['kanonenboote', 4], ['sphero', 2], ['blasen2048', 3], ['bollwerk', 4], ['rennen', 4]]) {
+    await setup6(id, cnt, [...Array(cnt).keys()]);
+    await W(3000);
+    check(id + ': läuft mit ' + cnt + ' Computern', (await page.$$('.arena-canvas, .rx, .db')).length > 0 && !(await page.$('[data-overlay="result"]')));
+  }
+  await setup6('reaktor', 2, [1]);
+  await W(300);
+  await page.click('[data-seat="0"] .rx-btn'); await W(100);
+  check('Reaktor: Drücken ohne Treffer kostet einen Punkt', (await page.$eval('[data-seat="0"] .bar-score', (e) => e.textContent)) === '-1');
+  await setup6('doppelblick', 1, []);
+  const dbIdx = await page.evaluate(() => {
+    const mid = [...document.querySelectorAll('.db-card.mid .db-sym')].map((e) => e.textContent);
+    return [...document.querySelectorAll('.db-card.own .db-sym')].findIndex((e) => mid.includes(e.textContent));
+  });
+  await page.locator('.db-card.own .db-sym').nth(dbIdx).click({ force: true }); await W(150);
+  check('Doppelblick: gemeinsames Symbol holt die Karte', (await page.$eval('.zone-score', (e) => e.textContent)) === '1');
+  await setup6('bollwerk', 2, [1]);
+  await W(400);
+  const bwBefore = await page.$eval('[data-seat="0"] .bar-status', (e) => e.textContent);
+  await page.click('[data-seat="0"] .bw-btn'); await W(200);
+  check('Bollwerk: Krieger kostet Gold', bwBefore !== (await page.$eval('[data-seat="0"] .bar-status', (e) => e.textContent)));
+  await setup6('rennen', 1, []);
+  await page.click('.rn-card[data-track="2"]'); await W(200);
+  check('Küstenrennen: Strecke gewählt', !(await page.$('.rn-pick')));
+
 
   }
   // Menschlicher Zug bei 31
