@@ -452,7 +452,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .side-left .b-dice .die, .side-right .b-dice .die { width: 26px; }
 
 /* Mühle */
-.mu-wood { fill: #b98a52; stroke: #7a5530; stroke-width: .08; }
 .mu-line { fill: none; stroke: #4a2f18; stroke-width: .09; }
 .mu-hit { fill: transparent; }
 .mu-dot { fill: #4a2f18; }
@@ -469,15 +468,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .mu-chip { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 -2px 0 #0005; }
 
 /* Backgammon */
-.bg-frame { fill: #5a3419; }
-.bg-felt { fill: #2f5d46; }
 .bg-tray { fill: #3a2210; }
 .bg-tray.tgt { fill: #35d07f55; stroke: #35d07f; stroke-width: .12; }
 .bg-hit { fill: transparent; }
-.bg-tri.dark { fill: #a33a2c; }
-.bg-tri.light { fill: #e9d6b0; }
 .bg-num { font-size: .55px; fill: #ffffff70; text-anchor: middle; font-weight: 700; }
-.bg-barwood { fill: #4a2a12; }
 .bg-barhit { fill: transparent; }
 .bg-barhit.src { fill: #ffffff14; }
 .bg-barhit.sel { fill: #ffd84d33; }
@@ -485,31 +479,21 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .bg-point.sel .bg-hit { fill: #ffd84d30; }
 .bg-point.tgt .bg-hit { fill: #35d07f44; }
 .bg-point.tgt .bg-tri { fill: #35d07f; }
-.bg-ch circle:first-child { stroke: #0007; stroke-width: .08; }
-.bg-ch-in { fill: #ffffff26; }
-.bg-ch.moved circle:first-child { stroke: #fff; stroke-width: .12; }
 .bg-layer { pointer-events: none; }
 .bg-layer .bg-barhit { pointer-events: all; }
-.bg-cube rect { fill: #fbfaf6; stroke: #0006; stroke-width: .06; }
 .bg-cube text { font-size: 1px; font-weight: 900; text-anchor: middle; fill: #1b2033; }
 .bg-die.used { opacity: .3; }
-.bg-pip { fill: #10162a; }
 .bg-die.roll { animation: bg-roll .4s ease-out; }
 @keyframes bg-roll { from { transform-box: fill-box; opacity: .2; } }
 .bg-offch { stroke: #0006; stroke-width: .05; }
 
 /* Laufspiele */
-.rc-bg { fill: #f3e6c8; stroke: #c9a26b; stroke-width: .1; }
-.rc-world .rc-bg { fill: #14476b; stroke: #2ba8c9; }
-.rc-cell { fill: #fffdf6; stroke: #0003; stroke-width: .05; }
-.rc-world .rc-cell { fill: #d9eef7; }
 .rc-yard { stroke-width: .08; }
 .rc-star { font-size: .6px; text-anchor: middle; fill: #c98a1a; pointer-events: none; }
 .rc-centre { font-size: 1px; text-anchor: middle; pointer-events: none; }
 .rc-layer, .sg-board g, .sp-board g { cursor: pointer; }
 .rc-hit { fill: transparent; }
 .rc-body { stroke: #0008; stroke-width: .06; }
-.rc-head { fill: #ffffff90; }
 .rc-pawn.movable .rc-body, .sg-knight.movable .rc-body, .sp-rocket.movable .sp-body { stroke: #fff; stroke-width: .1; animation: rc-pulse .6s infinite alternate; }
 .rc-pawn.last .rc-body { stroke: #fff8; stroke-width: .09; }
 @keyframes rc-pulse { from { opacity: 1; } to { opacity: .6; } }
@@ -525,11 +509,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .rc-pip.yard { opacity: .35; }
 
 /* Sternenreise */
-.sp-bg { fill: #120d33; stroke: #8b6cff; stroke-width: .08; }
-.sp-star { fill: #fff; opacity: .6; }
-.sp-cell { fill: #2a2266; stroke: #8b6cff88; stroke-width: .05; }
-.sp-cell.ev { fill: #3a2f8a; }
-.sp-cell.start { fill: #8b6cff; }
+.sp-star { opacity: .6; }
 .sp-ev { font-size: .5px; text-anchor: middle; pointer-events: none; }
 .sp-num { font-size: .3px; text-anchor: middle; fill: #ffffff60; pointer-events: none; }
 .sp-station { font-size: 1.6px; text-anchor: middle; }
@@ -538,17 +518,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .sp-k { font-size: .3px; font-weight: 900; text-anchor: middle; fill: #10162a; pointer-events: none; }
 
 /* Burgsturm */
-.sg-bg { fill: #4a6b35; stroke: #2e4520; stroke-width: .1; }
-.sg-path { stroke: #e8d6a8; stroke-width: .16; stroke-linecap: round; }
+.sg-path { stroke-width: .16; stroke-linecap: round; }
 .sg-hit { fill: transparent; }
-.sg-dot { fill: #f6ecd0; stroke: #6b4a2a; stroke-width: .06; }
-.sg-node.castle .sg-dot { fill: #c7764a; }
 .sg-castle { font-size: .8px; text-anchor: middle; pointer-events: none; }
 .sg-node.tgt .sg-dot { fill: #35d07f; }
 .sg-node.place .sg-dot { fill: #ffd84d; }
 .sg-node.last .sg-hit { fill: #ffffff30; }
-.sg-barrier { fill: #fff; stroke: #333; stroke-width: .06; pointer-events: none; }
-.sg-barrier.tgt { fill: #b8ffd5; }
+.sg-barrier { pointer-events: none; }
 .sg-knight.sel .rc-body { stroke: #ffd84d; stroke-width: .14; }
 
 /* Seeschlacht */
@@ -590,31 +566,20 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .pg-rot.cw { right: -8%; top: -8%; }
 
 /* Kugelstoß */
-.ab-frame { fill: #2b3577; stroke: #5f7dff; stroke-width: .12; }
-.ab-hole { fill: #1a2050; }
 .ab-free { fill: transparent; }
-.ab-ball circle:first-child { stroke: #0007; stroke-width: .05; }
-.ab-shine { fill: #ffffff55; pointer-events: none; }
-.ab-ball.sel circle:first-child { stroke: #ffd84d; stroke-width: .12; }
-.ab-ball.last circle:first-child { stroke: #fff9; stroke-width: .08; }
+.ab-shine { pointer-events: none; }
 .ab-tgt-hit { fill: #35d07f33; }
 .ab-tgt-dot { fill: #35d07f; pointer-events: none; }
 
 /* Geisterlabyrinth */
-.lb-frame { fill: #1a0f30; stroke: #9b5cff; stroke-width: .06; }
-.lb-wall { fill: #3a2466; }
-.lb-path { stroke: #d8c8ff; stroke-width: .34; fill: none; }
-.lb-hub { fill: #d8c8ff; }
+.lb-path { stroke-width: .34; fill: none; }
 .lb-tr { font-size: .36px; text-anchor: middle; pointer-events: none; }
-.lb-tile.goal .lb-wall { fill: #7a4bd6; }
 .lb-tile.goal .lb-tr { animation: mu-pulse .6s infinite alternate; }
-.lb-tile.shifted .lb-wall { fill: #4b2f82; }
 .lb-reach { fill: #35d07f40; stroke: #35d07f; stroke-width: .04; pointer-events: none; }
 .lb-home { fill: none; stroke-width: .06; stroke-dasharray: .1 .07; pointer-events: none; }
 .lb-arrow-hit { fill: transparent; }
 .lb-arrow-tri { fill: #ffd84d; }
 .lb-arrow.cpu .lb-arrow-tri { fill: #ffd84d70; }
-.lb-ghost-body { stroke: #fff; stroke-width: .03; }
 .lb-ghost.turn .lb-ghost-body { stroke-width: .06; filter: drop-shadow(0 0 .08px #fff); }
 .lb-eye { fill: #10162a; }
 .lb-goal { display: flex; align-items: center; gap: 6px; background: #ffffff14; border-radius: 10px; padding: 4px 10px; }
@@ -653,7 +618,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .ko-border { stroke: #10162a; stroke-width: .16; stroke-linecap: round; pointer-events: none; }
 .ko-border.coast { stroke: #10162a; stroke-width: .22; }
 .ko-dice { pointer-events: none; }
-.ko-dice rect { fill: #fbfaf6; stroke: #0007; stroke-width: .06; }
 .ko-dice text { font-size: 1px; font-weight: 900; text-anchor: middle; fill: #10162a; }
 .ko-info { font-weight: 800; color: #dfe6ff; }
 .sm-result { flex-basis: 100%; text-align: center; font-weight: 800; font-size: 18px; color: #fff; }

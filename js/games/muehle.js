@@ -147,12 +147,16 @@
       let sel = -1, pendingRemove = null, busy = false, plies = 0, last = null;
 
       const svg = Brett.svg('-0.7 -0.7 7.4 7.4', 'mu-board');
-      svg.appendChild(s('rect', { x: -0.55, y: -0.55, width: 7.1, height: 7.1, rx: 0.4, class: 'mu-wood' }));
-      for (let k = 0; k < 3; k++) svg.appendChild(s('rect', { x: k, y: k, width: 6 - 2 * k, height: 6 - 2 * k, class: 'mu-line' }));
-      [[3, 0, 3, 2], [3, 4, 3, 6], [0, 3, 2, 3], [4, 3, 6, 3]].forEach(([x1, y1, x2, y2]) => svg.appendChild(s('line', { x1, y1, x2, y2, class: 'mu-line' })));
+      const plate = (d, fill) => svg.appendChild(s('rect', { x: -d, y: -d, width: 6 + 2 * d, height: 6 + 2 * d, rx: 0.3, fill }));
+      plate(0.66, Kit.lin(svg, ['#f4f7fa', '#6b7682', '#c4ccd4', '#39424b'], 0.7, 1));
+      plate(0.58, Kit.tex(svg, 'metallight', 5));
+      [[-0.4, -0.4], [6.4, -0.4], [-0.4, 6.4], [6.4, 6.4]].forEach(([x, y]) => svg.appendChild(s('g', { transform: 'translate(' + x + ' ' + y + ')' }, s('circle', { r: 0.11, fill: Kit.rad(svg, ['#ffffff', '#7d8894', '#2e353c']) }), s('path', { d: 'M-0.06 -0.03L0.06 0.03', stroke: '#22282e', 'stroke-width': 0.03 }))));
+      ['mu-line hi', 'mu-line'].forEach((cls) => { for (let k = 0; k < 3; k++) svg.appendChild(s('rect', { x: k, y: k, width: 6 - 2 * k, height: 6 - 2 * k, class: cls })); });
+      svg.appendChild(Kit.sym('zahnrad', 3, 3, 1.5, 'mu-gear'));
+      [[3, 0, 3, 2], [3, 4, 3, 6], [0, 3, 2, 3], [4, 3, 6, 3]].forEach(([x1, y1, x2, y2]) => ['mu-line hi', 'mu-line'].forEach((cls) => svg.appendChild(s('line', { x1, y1, x2, y2, class: cls }))));
       const spots = POS.map(([x, y], i) => {
         const g = s('g', { class: 'mu-spot', 'data-i': i, transform: 'translate(' + x + ' ' + y + ')' },
-          s('circle', { r: 0.42, class: 'mu-hit' }), s('circle', { r: 0.12, class: 'mu-dot' }));
+          s('circle', { r: 0.42, class: 'mu-hit' }), s('circle', { r: 0.19, class: 'mu-node' }), s('circle', { r: 0.12, class: 'mu-dot' }));
         svg.appendChild(g);
         return g;
       });
@@ -246,7 +250,7 @@
           const v = view[i];
           if (old && (v < 0 || +old.dataset.p !== v)) old.remove();
           if (v >= 0 && !g.querySelector('.mu-stone')) {
-            g.appendChild(s('circle', { r: 0.34, class: 'mu-stone', 'data-p': v, style: { fill: ctx.players[v].color } }));
+            g.appendChild(s('g', { class: 'mu-stone', 'data-p': v }, Kit.enamel(svg, 0.38, ctx.players[v].color, 'mu-body')));
           }
           g.classList.toggle('target', targets.has(i));
           g.classList.toggle('sel', i === sel);

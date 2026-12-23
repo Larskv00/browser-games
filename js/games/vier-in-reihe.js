@@ -1,6 +1,8 @@
 /* Vier in Reihe: Steine in Spalten fallen lassen, vier in einer Linie gewinnt. */
 (function () {
   'use strict';
+  // Gesicht der Kugeln
+  const SMILE = 'url("' + Sym.enc('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="#2a0f05"><ellipse cx="36" cy="40" rx="6" ry="10"/><ellipse cx="64" cy="40" rx="6" ry="10"/></g><g fill="#fff"><circle cx="34" cy="36" r="2.4"/><circle cx="62" cy="36" r="2.4"/></g><path d="M25 57Q50 88 75 57" fill="none" stroke="#2a0f05" stroke-width="6" stroke-linecap="round"/></svg>') + '")';
   const COLS = 7, ROWS = 6;
 
   function winLine(b, who) {
@@ -136,7 +138,7 @@
         const r = dropRow(b, c);
         if (r < 0) { ctx.sound('bad'); return; }
         b[r][c] = turn;
-        const disc = el('div.c4-disc', { style: { '--pc': ctx.players[turn].color, '--drop': (r + 1) } });
+        const disc = el('div.c4-disc', { style: { '--pc': ctx.players[turn].color, '--drop': (r + 1), '--smile': SMILE } });
         cells[c][r].appendChild(disc);
         ctx.sound('drop');
         const line = winLine(b, turn);

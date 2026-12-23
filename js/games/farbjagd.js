@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const SECONDS = 60;
-  const DECOYS = ['#ff4f6d', '#3da5ff', '#35d07f', '#ffc83d', '#b06bff'];
+  const DECOYS = ['#ec2f3f', '#2186f0', '#27b04b', '#ffc21a', '#a04ae8'];
 
   Table.register({
     id: 'farbjagd',

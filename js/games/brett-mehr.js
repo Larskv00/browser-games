@@ -71,14 +71,17 @@
     });
     return { g, spare, pos };
   }
-  function tileSvg(m, t, extra) {
+  function tileSvg(svg, m, t, extra) {
     const g = s('g', { class: 'lb-tile' + (extra || '') });
-    g.appendChild(s('rect', { x: 0.03, y: 0.03, width: 0.94, height: 0.94, rx: 0.1, class: 'lb-wall' }));
+    // Mauerblock mit eingelassenem Gang
+    g.appendChild(s('rect', { x: 0.01, y: 0.01, width: 0.98, height: 0.98, rx: 0.07, class: 'lb-wall', fill: Kit.tex(svg, 'rock', 2, 'rgba(70,96,150,.62)') }));
+    g.appendChild(s('path', { d: 'M0.05 0.95V0.05H0.95', class: 'lb-edge hi' })); g.appendChild(s('path', { d: 'M0.05 0.95H0.95V0.05', class: 'lb-edge lo' }));
     const parts = [];
     if (m & NB) parts.push('M0.5 0.5V0'); if (m & SB) parts.push('M0.5 0.5V1'); if (m & EB) parts.push('M0.5 0.5H1'); if (m & WB) parts.push('M0.5 0.5H0');
-    g.appendChild(s('path', { d: parts.join(''), class: 'lb-path' }));
-    g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.17, class: 'lb-hub' }));
-    if (t != null) g.appendChild(s('text', { x: 0.5, y: 0.62, class: 'lb-tr', text: TREASURES[t] }));
+    const d = parts.join('');
+    g.appendChild(s('path', { d, class: 'lb-path rim' })); g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.24, class: 'lb-hub rim' }));
+    g.appendChild(s('path', { d, class: 'lb-path', stroke: Kit.tex(svg, 'cobble', 2.4, 'rgba(196,200,226,.34)') })); g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.2, class: 'lb-hub', fill: Kit.tex(svg, 'cobble', 2.4, 'rgba(196,200,226,.34)') }));
+    if (t != null) { g.appendChild(s('circle', { cx: 0.5, cy: 0.5, r: 0.27, class: 'lb-spot' })); g.appendChild(Kit.sym(TREASURES[t], 0.5, 0.5, 0.52, 'lb-tr')); }
     return g;
   }
 
@@ -107,7 +110,7 @@
       let turn = ctx.rng.int(n), phase = 'push', busy = false, lastSlot = null, reach = new Set(), flash = null;
 
       const svg = Brett.svg('-1.1 -1.1 9.2 9.2', 'lb-board');
-      svg.appendChild(s('rect', { x: -0.15, y: -0.15, width: 7.3, height: 7.3, rx: 0.3, class: 'lb-frame' }));
+      svg.appendChild(s('rect', { x: -0.15, y: -0.15, width: 7.3, height: 7.3, rx: 0.3, class: 'lb-frame', fill: Kit.tex(svg, 'blocksnight', 4) }));
       const tileLayer = s('g'); const markLayer = s('g'); const arrowLayer = s('g'); const pawnLayer = s('g');
       svg.append(tileLayer, markLayer, arrowLayer, pawnLayer);
       ctx.center.appendChild(svg);
@@ -196,13 +199,13 @@
         for (let r = 0; r < M; r++) for (let c = 0; c < M; c++) {
           const t = state.g[r][c];
           const inFlash = flash && ((flash.side === 'top' || flash.side === 'bottom') ? c === flash.i : r === flash.i);
-          const g = tileSvg(t.m, t.t, (t.t === tgtNow && !ctx.players[turn].cpu ? ' goal' : '') + (inFlash ? ' shifted' : ''));
+          const g = tileSvg(svg, t.m, t.t, (t.t === tgtNow && !ctx.players[turn].cpu ? ' goal' : '') + (inFlash ? ' shifted' : ''));
           g.setAttribute('transform', 'translate(' + c + ' ' + r + ')');
           g.setAttribute('data-cell', r * M + c);
           tileLayer.appendChild(g);
           if (phase === 'move' && reach.has(r * M + c) && !ctx.players[turn].cpu) markLayer.appendChild(s('rect', { x: c + 0.06, y: r + 0.06, width: 0.88, height: 0.88, rx: 0.1, class: 'lb-reach' }));
         }
-        CORNER.forEach(([r, c], sIdx) => markLayer.appendChild(s('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.32, class: 'lb-home', style: { stroke: ['#ff4f6d', '#3da5ff', '#35d07f', '#ffc83d'][sIdx] } })));
+        CORNER.forEach(([r, c], sIdx) => markLayer.appendChild(s('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.32, class: 'lb-home', style: { stroke: Table.COLORS.map((q) => q.color)[sIdx] } })));
         if (phase === 'push') {
           SLOTS.forEach((slot, k) => {
             if (forbidden(slot)) return;
@@ -211,7 +214,7 @@
             const y = side === 'top' ? -0.55 : side === 'bottom' ? 7.55 : i + 0.5;
             const ang = { top: 180, bottom: 0, left: 90, right: 270 }[side];
             arrowLayer.appendChild(s('g', { class: 'lb-arrow' + (ctx.players[turn].cpu ? ' cpu' : ''), 'data-slot': k, transform: 'translate(' + x + ' ' + y + ') rotate(' + ang + ')' },
-              s('circle', { r: 0.42, class: 'lb-arrow-hit' }), s('path', { d: 'M0 -0.25L0.22 0.12H-0.22Z', class: 'lb-arrow-tri' })));
+              s('circle', { r: 0.42, class: 'lb-arrow-hit' }), s('rect', { x: -0.33, y: -0.3, width: 0.66, height: 0.66, rx: 0.1, class: 'lb-arrow-tile', fill: Kit.lin(svg, ['#ff8a7a', '#d8202c', '#7a0a14']) }), s('path', { d: 'M0 -0.2L0.2 0.08H0.08V0.24H-0.08V0.08H-0.2Z', class: 'lb-arrow-tri' })));
           });
         }
         const at = {};
@@ -221,16 +224,17 @@
           const idx = at[k] = (at[k] || 0) + 1;
           const off = [[0, 0], [0.18, 0.18], [-0.18, 0.18], [0.18, -0.18]][idx - 1];
           pawnLayer.appendChild(s('g', { class: 'lb-ghost' + (pi === turn ? ' turn' : ''), 'data-cell': k, transform: 'translate(' + (c + 0.5 + off[0]) + ' ' + (r + 0.5 + off[1]) + ')' },
-            s('path', { d: 'M-0.22 0.26V-0.04A0.22 0.22 0 0 1 0.22 -0.04V0.26L0.11 0.17L0 0.26L-0.11 0.17Z', style: { fill: p.color }, class: 'lb-ghost-body' }),
-            s('circle', { cx: -0.08, cy: -0.04, r: 0.045, class: 'lb-eye' }), s('circle', { cx: 0.08, cy: -0.04, r: 0.045, class: 'lb-eye' })));
+            s('ellipse', { cx: 0.03, cy: 0.3, rx: 0.28, ry: 0.1, fill: 'rgba(0,0,0,.5)' }),
+            s('path', { d: 'M-0.26 0.32V-0.08A0.26 0.28 0 0 1 0.26 -0.08V0.32L0.17 0.22L0.09 0.32L0 0.22L-0.09 0.32L-0.17 0.22Z', fill: Kit.rad(svg, [Art.lighter(p.color, 0.75), Art.lighter(p.color, 0.2), p.color, Art.darker(p.color, 0.35)], 0.4, 0.2, 0.95), class: 'lb-ghost-body' }),
+            ...[-0.095, 0.095].flatMap((x) => [s('ellipse', { cx: x, cy: -0.07, rx: 0.075, ry: 0.095, fill: '#fff' }), s('circle', { cx: x + 0.015, cy: -0.055, r: 0.045, class: 'lb-eye' })]), s('ellipse', { cx: 0, cy: 0.1, rx: 0.05, ry: 0.04, class: 'lb-eye' })));
         });
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           const u = ui[pi];
-          u.goal.replaceChildren(el('span.lb-goal-t', { text: got[pi] < GOALS ? TREASURES[target(pi)] : '✓' }), el('span.lb-goal-n', { text: got[pi] + '/' + GOALS }));
+          u.goal.replaceChildren(el('span.lb-goal-t', { html: got[pi] < GOALS ? Sym.h(TREASURES[target(pi)]) : '✓' }), el('span.lb-goal-n', { text: got[pi] + '/' + GOALS }));
           if (pi === turn) {
             const sv = Brett.svg('0 0 1 1', 'lb-spare-svg');
-            sv.appendChild(tileSvg(state.spare.m, state.spare.t));
+            sv.appendChild(tileSvg(sv, state.spare.m, state.spare.t));
             u.spare.replaceChildren(sv, el('span.lb-rot', { text: '↻' }));
             u.spare.hidden = phase !== 'push';
           } else u.spare.hidden = true;
@@ -335,9 +339,9 @@
       function render(winner) {
         const v = card;
         cardBox.className = 'sm-card ' + (v > 0 ? 'sheep' : 'fox');
-        cardBox.replaceChildren(el('div.sm-emoji', { text: cardText(v) }), el('div.sm-val', { text: (v > 0 ? '+' : '') + v }));
-        pileBox.replaceChildren(...(pile.length ? [el('div.sm-pile-lbl', { text: 'Liegt noch:' }), ...pile.map((x) => el('span.sm-mini', { text: cardText(x) + (x > 0 ? '+' : '') + x }))] : []));
-        reveal.replaceChildren(...(phase === 'reveal' ? [...ctx.players.map((p, pi) => el('div.sm-bid' + (winner === pi ? '.win' : ''), { style: { '--pc': p.color } }, el('span', { text: p.name }), el('b', { text: String(bids[pi]) }))), el('div.sm-result', { text: result })] :
+        cardBox.replaceChildren(el('div.sm-emoji', { html: Sym.h(cardText(v)) }), el('div.sm-val', { text: (v > 0 ? '+' : '') + v }));
+        pileBox.replaceChildren(...(pile.length ? [el('div.sm-pile-lbl', { text: 'Liegt noch:' }), ...pile.map((x) => el('span.sm-mini', { html: Sym.rich(cardText(x) + (x > 0 ? '+' : '') + x) }))] : []));
+        reveal.replaceChildren(...(phase === 'reveal' ? [...ctx.players.map((p, pi) => el('div.sm-bid' + (winner === pi ? '.win' : ''), { style: { '--pc': p.color } }, el('span', { text: p.name }), el('b', { text: String(bids[pi]) }))), el('div.sm-result', { html: Sym.rich(result) })] :
           [el('div.sm-wait', { text: 'Runde ' + round + ' von 15 · ' + bids.filter(Boolean).length + ' von ' + n + ' haben geboten' })]));
         ctx.setActive(null);
         ctx.players.forEach((p, pi) => {
@@ -573,7 +577,7 @@
         cellEls.forEach((p) => {
           const id = +p.dataset.t;
           const o = owner[id];
-          p.style.fill = ctx.players[o].color;
+          p.setAttribute('fill', Kit.tex(svg, 'rock', 9, Art.css(ctx.players[o].color, 0.62)));
           p.classList.toggle('sel', id === sel);
           p.classList.toggle('tgt', targets.has(id));
           p.classList.toggle('dim', o === turn && dice[id] < 2 && !ctx.players[turn].cpu);
@@ -584,8 +588,9 @@
           const [r, c] = t.anchor;
           const x = hcx(r, c), y = hcy(r);
           diceLayer.appendChild(s('g', { class: 'ko-dice', transform: 'translate(' + x + ' ' + y + ')' },
-            s('rect', { x: -0.62, y: -0.62, width: 1.24, height: 1.24, rx: 0.25 }),
-            s('text', { y: 0.36, text: String(dice[t.id]) })));
+            s('rect', { x: -0.56, y: -0.5, width: 1.34, height: 1.34, rx: 0.22, fill: 'rgba(0,0,0,.45)' }), s('path', { d: 'M-0.62 -0.5L-0.36 -0.78H0.86L0.6 -0.5ZM0.62 0.6L0.88 0.32V-0.76L0.62 -0.5Z', fill: '#a9a294' }),
+            s('rect', { x: -0.64, y: -0.52, width: 1.28, height: 1.16, rx: 0.14, fill: Kit.lin(svg, ['#ffffff', '#f4eedd', '#cfc5ac'], 0.6, 1) }),
+            s('text', { y: 0.45, text: String(dice[t.id]) })));
         });
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
@@ -593,7 +598,7 @@
           const lands = owner.filter((o) => o === pi).length;
           u.end.hidden = !(pi === turn && !p.cpu);
           u.info.textContent = lands ? '+' + largestGroup(pi) + (stock[pi] ? ' (+' + stock[pi] + ')' : '') : '';
-          ctx.setScore(pi, lands + ' 🏳');
+          ctx.setScore(pi, lands + ' Länder');
           ctx.setStatus(pi, !lands ? 'ausgeschieden' : pi === turn ? (p.cpu ? 'greift an…' : sel >= 0 ? 'Ziel wählen' : 'Angreifer wählen') : '');
         });
       }

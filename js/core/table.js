@@ -14,10 +14,10 @@
   const { el } = U;
 
   const COLORS = [
-    { name: 'Rot', color: '#ff4f6d', dark: '#b3203f' },
-    { name: 'Blau', color: '#3da5ff', dark: '#1b5fa8' },
-    { name: 'Grün', color: '#35d07f', dark: '#16834a' },
-    { name: 'Gelb', color: '#ffc83d', dark: '#b98400' },
+    { name: 'Rot', color: '#ec2f3f', dark: '#8f1020' },
+    { name: 'Blau', color: '#2186f0', dark: '#0d4a9c' },
+    { name: 'Grün', color: '#27b04b', dark: '#0f6a28' },
+    { name: 'Gelb', color: '#ffc21a', dark: '#b37400' },
   ];
 
   // Sitzplätze für das Brett-Layout, im Uhrzeigersinn von unten
@@ -180,7 +180,7 @@
   function startGame(game, players) {
     stopCurrent();
     root.innerHTML = '';
-    const stage = el('div.stage' + (players.length === 1 ? '.solo' : ''), { 'data-game': game.id, style: { '--accent': game.accent || '#7c5cff' } });
+    const stage = el('div.stage.lay-' + (game.layout || 'board') + (players.length === 1 ? '.solo' : ''), { 'data-game': game.id, style: { '--accent': game.accent || '#7c5cff' } });
     const sceneEl = el('canvas.scene');
     stage.appendChild(sceneEl);
     root.appendChild(stage);
@@ -241,14 +241,15 @@
         id = requestAnimationFrame(tick);
         cleanups.push(() => { alive = false; cancelAnimationFrame(id); });
       },
-      setScore(i, v) { const s = seats[i]; if (s) s.scoreEl.textContent = v; },
-      setStatus(i, text) { const s = seats[i]; if (s) s.statusEl.textContent = text || ''; },
+      setScore(i, v) { const s = seats[i]; if (s) s.scoreEl.innerHTML = Sym.rich(v == null ? '' : v); },
+      setStatus(i, text) { const s = seats[i]; if (s) s.statusEl.innerHTML = Sym.rich(text || ''); },
       setActive(i) {
         seats.forEach((s, k) => s.root.classList.toggle('active', k === i));
       },
       /** Zentrale Meldung, die für alle lesbar ist (kurz eingeblendet). */
-      toast(text, ms) {
-        const t = el('div.toast', el('div', { text }), seatsTop() ? el('div.flip', { text }) : null);
+      toast(text, ms, bild) {
+        const html = (bild ? Sym.h(bild) + ' ' : '') + Sym.rich(text);
+        const t = el('div.toast', el('div', { html }), seatsTop() ? el('div.flip', { html }) : null);
         stage.appendChild(t);
         setTimeout(() => t.remove(), ms || 1400);
       },

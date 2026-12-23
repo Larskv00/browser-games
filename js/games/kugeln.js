@@ -23,7 +23,7 @@
   function fields(ctx, W, H, onShoot) {
     return ctx.zones.map((z, pi) => {
       const ar = Arena.canvas(z.body, ctx, H, W);
-      ar.flip = !!z.rot;
+      ar.zone = z;
       const f = { pi, ar, aim: null, cpu: ctx.players[pi].cpu };
       if (!f.cpu) {
         let id = null;

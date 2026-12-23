@@ -306,7 +306,7 @@
   }
   function raw(name) { const b = build(MAP[name] || name); return b ? '<defs>' + b.defs + '</defs>' + b.body : ''; }
   function svg(name) { return cacheS[name] || (cacheS[name] = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 106 106" width="128" height="128">' + raw(name) + '</svg>'); }
-  const enc = (s) => 'data:image/svg+xml,' + s.replace(/%/g, '%25').replace(/#/g, '%23').replace(/"/g, "'").replace(/</g, '%3C').replace(/>/g, '%3E');
+  const enc = (s) => 'data:image/svg+xml,' + s.replace(/%/g, '%25').replace(/#/g, '%23').replace(/["']/g, '%27').replace(/</g, '%3C').replace(/>/g, '%3E');
   function url(name) { return cacheU[name] || (cacheU[name] = 'url("' + enc(svg(name)) + '")'); }
   const strip = (z) => String(z).replace(/\uFE0F/g, '');
   const has = (z) => { const n = MAP[strip(z)] || strip(z); return !!F[n] || /^\w+\.\d$/.test(n); };
@@ -332,5 +332,5 @@
     const s = document.createElement('style'); s.id = 'set-' + game; s.textContent = css; document.head.appendChild(s);
   }
 
-  window.Sym = { svg, url, h, el, rich, img, raw, has, installSet, sets: SETS, names: Object.keys(F), GAME_SET, enc, kit: { P, C, E, R, T, B, BC, BR, BE, H, lg, dg, rg, shade, ball, star, poly, pd, gem, candy, tile, monster, HEART, eyes, wrap(fn) { const old = defs; defs = []; const b = fn(); const d = defs; defs = old; return '<defs>' + d.join('') + '</defs>' + b; } } };
+  window.Sym = { nameOf, svg, url, h, el, rich, img, raw, has, installSet, sets: SETS, names: Object.keys(F), GAME_SET, enc, kit: { P, C, E, R, T, B, BC, BR, BE, H, lg, dg, rg, shade, ball, star, poly, pd, gem, candy, tile, monster, HEART, eyes, wrap(fn) { const old = defs; defs = []; const b = fn(); const d = defs; defs = old; return '<defs>' + d.join('') + '</defs>' + b; } } };
 })();

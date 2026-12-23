@@ -5,6 +5,7 @@
  *  full   Bereiche nutzen die ganze Breite (für Spiele mit breiten Tafeln)
  *  frame  Rahmen-Textur und Grund für Raster-Spiele
  *  back   Kartenrücken [Farbe, Musterfarbe, Muster]
+ *  tex    Oberflächen, die css/look.css für dieses Spiel braucht
  *  cats   Kategorien im Hauptmenü wie am Originaltisch
  */
 (function () {
@@ -51,19 +52,19 @@
     'hawaii-31': { skin: 'woodred', logo: ['Hawaii\n31', { font: 'bangers', fill: ['#fff27a', '#ff7a2a', '#e0246a'], edge: '#4a0d1c' }], back: ['#c98a1c', '#fff0b0', 'blume'], cats: ['Karten'] },
     blackjack: { skin: 'casino', logo: ['Black\nJack', { font: 'rye', fill: ['#ff6a5a', '#c8101c'], edge: '#1c0406' }], back: ['#a51f2c', '#ffc9c0', 'raute'], cats: ['Karten', 'Klassiker'] },
     'blackjack-duell': { skin: 'casino', logo: ['Black Jack\nDuell', { font: 'rye', fill: ['#fff2a8', '#e09a1c'], edge: '#1c0406' }], back: ['#1f2a5a', '#b8c4ff', 'raute'], cats: ['Karten'] },
-    holdem: { skin: 'casino', logo: ['Texas\nHold’em'.replace('’', ''), { font: 'rye', fill: ['#ffd23c', '#ff5a1c', '#c81414'], edge: '#1c0a04' }], back: ['#0f4a2c', '#d9c06a', 'raute'], cats: ['Karten', 'Top20'] },
-    omaha: { skin: 'casino', logo: ['Omaha', { font: 'rye', fill: ['#ffd23c', '#ff5a1c', '#c81414'], edge: '#1c0a04' }], back: ['#123f52', '#d9c06a', 'raute'], cats: ['Karten'] },
-    klopfpoker: { skin: 'casino', logo: ['Klopf\nPoker', { font: 'bangers', fill: ['#ffffff', '#ff8a8a', '#e01c2c'], edge: '#1c0406' }], back: ['#8a1622', '#ffb0a0', 'raute'], cats: ['Karten'] },
+    holdem: { tex: ['felt', 'leatherblack'], skin: 'casino', logo: ['Texas\nHold’em'.replace('’', ''), { font: 'rye', fill: ['#ffd23c', '#ff5a1c', '#c81414'], edge: '#1c0a04' }], back: ['#0f4a2c', '#d9c06a', 'raute'], cats: ['Karten', 'Top20'] },
+    omaha: { tex: ['feltblue', 'leatherblack'], skin: 'casino', logo: ['Omaha', { font: 'rye', fill: ['#ffd23c', '#ff5a1c', '#c81414'], edge: '#1c0a04' }], back: ['#123f52', '#d9c06a', 'raute'], cats: ['Karten'] },
+    klopfpoker: { tex: ['feltred', 'leatherblack'], skin: 'casino', logo: ['Klopf\nPoker', { font: 'bangers', fill: ['#ffffff', '#ff8a8a', '#e01c2c'], edge: '#1c0406' }], back: ['#8a1622', '#ffb0a0', 'raute'], cats: ['Karten'] },
 
-    wuerfelblock: { skin: 'wooddark', full: 1, logo: ['Würfel\nblock', { font: 'rye', fill: ['#ffe9b0', '#d08a3a'], edge: '#2a0f05' }], cats: ['Würfel', 'Top20', 'Klassiker'] },
-    'wuerfelblock-turbo': { skin: 'stone', full: 1, logo: ['Würfelblock\nTurbo', { font: 'black', fill: ['#f4f2ea', '#9a968a'], edge: '#1c1c18' }], cats: ['Würfel'] },
+    wuerfelblock: { tex: ['paper', 'grainred'], skin: 'wooddark', full: 1, logo: ['Würfel\nblock', { font: 'rye', fill: ['#ffe9b0', '#d08a3a'], edge: '#2a0f05' }], cats: ['Würfel', 'Top20', 'Klassiker'] },
+    'wuerfelblock-turbo': { tex: ['rock', 'sandstone'], skin: 'stone', full: 1, logo: ['Würfelblock\nTurbo', { font: 'black', fill: ['#f4f2ea', '#9a968a'], edge: '#1c1c18' }], cats: ['Würfel'] },
     symbolwuerfel: { skin: 'purple', full: 1, logo: ['Symbol\nwürfel', { style: 'neon', fill: ['#ff4fd0'] }], cats: ['Würfel'] },
-    wuerfelflitzer: { skin: 'leather', full: 1, logo: ['Würfel\nflitzer', { font: 'bangers', fill: ['#ffffff', '#9ac8ff', '#2f6fe0'], edge: '#050f33' }], cats: ['Würfel', 'Action'] },
-    bluffwuerfel: { skin: 'black', logo: ['Bluff\nWürfel', { font: 'bangers', fill: ['#ffb52e', '#ff5a14'], edge: '#120804' }], cats: ['Würfel', 'Klassiker'] },
+    wuerfelflitzer: { tex: ['leather', 'metal'], skin: 'leather', full: 1, logo: ['Würfel\nflitzer', { font: 'bangers', fill: ['#ffffff', '#9ac8ff', '#2f6fe0'], edge: '#050f33' }], cats: ['Würfel', 'Action'] },
+    bluffwuerfel: { tex: ['feltdark'], skin: 'black', logo: ['Bluff\nWürfel', { font: 'bangers', fill: ['#ffb52e', '#ff5a14'], edge: '#120804' }], cats: ['Würfel', 'Klassiker'] },
     gipfelsturm: { skin: 'purple', logo: ['Gipfel\nsturm', { font: 'bangers', colors: ['#ff4f8a', '#ffd23c', '#5cd06a', '#4aa8ff', '#ff8a2a'], edge: '#1c0538' }], cats: ['Würfel'] },
-    kippwuerfel: { skin: 'stone', logo: ['Kipp\nwürfel', { font: 'black', fill: ['#ff8a7a', '#c81c2c'], edge: '#1e0830' }], cats: ['Würfel', 'Strategie'] },
+    kippwuerfel: { tex: ['rock', 'rockblack'], skin: 'stone', logo: ['Kipp\nwürfel', { font: 'black', fill: ['#ff8a7a', '#c81c2c'], edge: '#1e0830' }], cats: ['Würfel', 'Strategie'] },
 
-    verdoppler: { skin: 'beige', frame: ['#bba08a', '#8a7668', 14], logo: ['2048', { font: 'lilita', fill: ['#fff2a0', '#f0b81c'], edge: '#7a4a14' }], cats: ['Match3', 'Top20'] },
+    verdoppler: { tex: ['sandstone'], skin: 'beige', frame: ['#bba08a', '#8a7668', 14], logo: ['2048', { font: 'lilita', fill: ['#fff2a0', '#f0b81c'], edge: '#7a4a14' }], cats: ['Match3', 'Top20'] },
     wuerfelfusion: { skin: 'purple', frame: ['#f0e4ff', 'rgba(30,4,56,.88)', 16], logo: ['Würfel\nfusion', { font: 'orbitron', fill: ['#7af0ff', '#ff6ad0'], edge: '#1c0538' }], cats: ['Würfel', 'Match3'] },
     schiebebild: { skin: 'candy', frame: ['#ffffff', 'rgba(190,80,150,.55)', 16], logo: ['Schiebe\nbild', { font: 'lilita', fill: ['#ffffff', '#ffc4e4'], edge: '#c01c6a', rim: '#ff5aa8' }], cats: ['Match3'] },
     blockraster: { skin: 'blue', frame: ['#3a6ae0', 'rgba(2,8,36,.85)', 10], logo: ['Block\nraster', { font: 'orbitron', fill: ['#c8ecff', '#3a9aff'], edge: '#041040' }], cats: ['Match3'] },
@@ -78,9 +79,9 @@
     pharaonenschatz: { skin: 'sand', frame: ['tex:sandstone', 'rgba(50,26,6,.78)', 4], logo: ['Pharaonen\nschatz', { font: 'cinzel', fill: ['#fff0a8', '#e0a02a'], edge: '#3a1c04' }], cats: ['Match3'] },
     schatzsuche: { skin: 'wood', frame: ['tex:wood', 'rgba(70,40,10,.7)', 6], logo: ['Schatz\nsuche', { font: 'pirata', fill: ['#ffe27a', '#e8921c'], edge: '#3a1a04' }], cats: ['Match3'] },
     reihenschieber: { skin: 'purple', frame: ['tex:hazard', 'rgba(22,6,44,.88)', 4], logo: ['Reihen\nschieber', { font: 'bangers', fill: ['#c8f0ff', '#2f9af0'], edge: '#1c0540' }], cats: ['Match3'] },
-    steigflut: { skin: 'wooddark', frame: ['tex:hazard', 'rgba(20,10,4,.72)', 4], logo: ['Steig\nflut', { font: 'bangers', colors: ['#b05af0', '#e8303a'], edge: '#140a1c' }], cats: ['Match3', 'Action'] },
+    steigflut: { tex: ['blocksnight'], skin: 'wooddark', frame: ['tex:hazard', 'rgba(20,10,4,.72)', 4], logo: ['Steig\nflut', { font: 'bangers', colors: ['#b05af0', '#e8303a'], edge: '#140a1c' }], cats: ['Match3', 'Action'] },
     tempelbloecke: { skin: 'wood', frame: ['tex:rock', 'rgba(26,30,34,.88)', 6], logo: ['Tempel\nblöcke', { font: 'creepster', fill: ['#fff27a', '#ff7a1c', '#e02a2a'], edge: '#2a1004' }], cats: ['Match3'] },
-    picknickkorb: { skin: 'cloth', logo: ['Picknick\nkorb', { font: 'lilita', fill: ['#fffbe0', '#ffd23c'], edge: '#2a5a14' }], cats: ['Match3'] },
+    picknickkorb: { tex: ['graindark'], skin: 'cloth', logo: ['Picknick\nkorb', { font: 'lilita', fill: ['#fffbe0', '#ffd23c'], edge: '#2a5a14' }], cats: ['Match3'] },
     mahjong: { skin: 'bamboo', logo: ['Mahjong', { font: 'bangers', fill: ['#ffd23c', '#ff7a1c'], edge: '#2a3a08' }], cats: ['Klassiker', 'Top20', 'Match3'] },
     sphero: { skin: 'neon', neon: '#ff5ad0', logo: ['Sphero', { font: 'orbitron', fill: ['#ff8ae2', '#7ad8ff'], edge: '#14042e' }], cats: ['Match3', 'Action'] },
     blasen2048: { skin: 'blue', logo: ['Blasen\n2048', { font: 'lilita', fill: ['#b0f4ff', '#ffe14a'], edge: '#04104a' }], cats: ['Match3', 'Action'] },
@@ -88,7 +89,7 @@
     'vier-in-reihe': { skin: 'blue', logo: ['Vier in\nReihe', { font: 'lilita', colors: ['#ff4a4a', '#ffd21c'], edge: '#0d2458' }], cats: ['Brett', 'Klassiker', 'Top20'] },
     'ringe-duell': { skin: 'neon', neon: '#1fe0d0', logo: ['Ringe\nDuell', { style: 'neon', fill: ['#1fe0d0'] }], cats: ['Brett', 'Strategie'] },
     kaestchen: { skin: 'neon', neon: '#2fd4e0', logo: ['Kästchen\nJagd', { style: 'tiles', colors: ['#2fd4e0', '#ffd23c', '#ff5aa8', '#5cd06a'], ink: '#06242a' }], cats: ['Brett', 'Strategie'] },
-    'memory-rennen': { skin: 'wood', full: 1, logo: ['Memory\nRennen', { font: 'lilita', colors: ['#ff5a5a', '#ffb01c', '#58c83a', '#3aa8f0'], edge: '#3a1c06' }], cats: ['Klassiker', 'Action'] },
+    'memory-rennen': { tex: ['paper'], skin: 'wood', full: 1, logo: ['Memory\nRennen', { font: 'lilita', colors: ['#ff5a5a', '#ffb01c', '#58c83a', '#3aa8f0'], edge: '#3a1c06' }], cats: ['Klassiker', 'Action'] },
     farbflut: { skin: 'wood', logo: ['Farb\nflut', { font: 'lilita', fill: ['#fff6c0', '#ffb52a', '#e0552a'], edge: '#0d1440' }], cats: ['Brett', 'Strategie'] },
     farbjagd: { skin: 'black', full: 1, logo: ['Farb\njagd', { style: 'tiles', colors: ['#2fc04a', '#ffb01c', '#e82a34', '#2a7cf0'], ink: '#0a0a0c' }], cats: ['Action'] },
     flatterflug: { skin: 'blue', full: 1, logo: ['Flatter\nflug', { font: 'lilita', fill: ['#ffffff', '#ffe14a'], edge: '#1c4a8a' }], cats: ['Action', 'Top20'] },
@@ -98,28 +99,28 @@
     weltreise: { skin: 'wood', logo: ['Welt\nreise', { font: 'lilita', fill: ['#ffffff', '#ffe27a', '#f0a01c'], edge: '#1c3a08' }], cats: ['Brett', 'Top20', 'Klassiker'] },
     sternenreise: { skin: 'navy', logo: ['Sternen\nreise', { font: 'orbitron', fill: ['#ffffff', '#ffcf7a', '#e0702a'], edge: '#140612' }], cats: ['Brett'] },
     burgsturm: { skin: 'stone', logo: ['Burg\nsturm', { font: 'uncial', fill: ['#fff2c0', '#d08a2a'], edge: '#2a1406' }], cats: ['Brett', 'Strategie'] },
-    seeschlacht: { skin: 'navy', frame: null, logo: ['See\nschlacht', { font: 'black', fill: ['#f0f6fa', '#7a90a4'], edge: '#08121c' }], cats: ['Strategie', 'Klassiker'] },
-    umdreher: { skin: 'woodred', logo: ['Um\ndreher', { font: 'lilita', colors: ['#2f7be0', '#35c06a'], edge: '#1c0806' }], cats: ['Brett', 'Strategie'] },
-    drehfuenf: { skin: 'woodred', logo: ['Dreh\nfünf', { style: 'balls', colors: ['#ffd23c', '#4a9af0', '#4ac86a', '#ff5a5a'], edge: '#2a0a04' }], cats: ['Brett', 'Strategie'] },
+    seeschlacht: { tex: ['metaldark', 'metalblue'], skin: 'navy', frame: null, logo: ['See\nschlacht', { font: 'black', fill: ['#f0f6fa', '#7a90a4'], edge: '#08121c' }], cats: ['Strategie', 'Klassiker'] },
+    umdreher: { tex: ['metallight'], skin: 'woodred', logo: ['Um\ndreher', { font: 'lilita', colors: ['#2f7be0', '#35c06a'], edge: '#1c0806' }], cats: ['Brett', 'Strategie'] },
+    drehfuenf: { tex: ['grainred', 'graindark'], skin: 'woodred', logo: ['Dreh\nfünf', { style: 'balls', colors: ['#ffd23c', '#4a9af0', '#4ac86a', '#ff5a5a'], edge: '#2a0a04' }], cats: ['Brett', 'Strategie'] },
     kugelstoss: { skin: 'neon', neon: '#3aff6a', logo: ['Kugel\nstoß', { font: 'orbitron', fill: ['#e0ffd0', '#3ad05a'], edge: '#04160a' }], cats: ['Brett', 'Strategie'] },
     geisterlabyrinth: { skin: 'stone', logo: ['Geister\nlabyrinth', { font: 'creepster', fill: ['#c8f4ff', '#3a9af0'], edge: '#070a24' }], cats: ['Brett', 'Strategie'] },
-    schafmarkt: { skin: 'wood', logo: ['Schaf\nmarkt', { font: 'lilita', fill: ['#ffffff', '#e8e0cc'], edge: '#2a5a14' }], cats: ['Brett'] },
+    schafmarkt: { tex: ['grain'], skin: 'wood', logo: ['Schaf\nmarkt', { font: 'lilita', fill: ['#ffffff', '#e8e0cc'], edge: '#2a5a14' }], cats: ['Brett'] },
     kolonien: { skin: 'sand', logo: ['Kolonien', { font: 'cinzel', fill: ['#fff0c0', '#c88a3a'], edge: '#2a1406' }], cats: ['Strategie', 'Würfel', 'Top20'] },
 
-    quiz: { skin: 'black', full: 1, logo: ['Quiz', { style: 'tiles', colors: ['#ff4f6d', '#ffb300', '#39c24a', '#2a9dff'] }], cats: ['Klassiker', 'Top20'] },
+    quiz: { tex: ['satinblue'], skin: 'black', full: 1, logo: ['Quiz', { style: 'tiles', colors: ['#ff4f6d', '#ffb300', '#39c24a', '#2a9dff'] }], cats: ['Klassiker', 'Top20'] },
     fehlersuche: { skin: 'wood', full: 1, logo: ['Fehler\nsuche', { font: 'bangers', fill: ['#ffffff', '#ffd23c'], edge: '#5a2a08' }], cats: ['Klassiker', 'Action'] },
     einmaleins: { skin: 'blue', full: 1, logo: ['Professor\nEule', { font: 'lilita', colors: ['#ffd23c', '#7ad04a'], edge: '#12407a' }], cats: ['Klassiker'] },
-    bingo: { skin: 'leather', full: 1, logo: ['Bingo', { style: 'balls', colors: ['#ff5a5a', '#ffb01c', '#58c83a', '#3aa8f0', '#b05af0'], edge: '#1c0c05' }], cats: ['Klassiker'] },
-    fruchtwalzen: { skin: 'juice', full: 1, logo: ['Frucht\nwalzen', { font: 'bangers', fill: ['#fff6a0', '#ffb01c', '#f0401c'], edge: '#4a0404' }], cats: ['Würfel', 'Klassiker'] },
+    bingo: { tex: ['paper'], skin: 'leather', full: 1, logo: ['Bingo', { style: 'balls', colors: ['#ff5a5a', '#ffb01c', '#58c83a', '#3aa8f0', '#b05af0'], edge: '#1c0c05' }], cats: ['Klassiker'] },
+    fruchtwalzen: { tex: ['leatherblack', 'metal'], skin: 'juice', full: 1, logo: ['Frucht\nwalzen', { font: 'bangers', fill: ['#fff6a0', '#ffb01c', '#f0401c'], edge: '#4a0404' }], cats: ['Würfel', 'Klassiker'] },
 
     schlangen: { skin: 'neon', neon: '#ff8a1c', logo: ['Schlangen', { style: 'neon', fill: ['#ff8a1c'] }], cats: ['Action', 'Top20'] },
-    reaktor: { skin: 'metal', logo: ['Reaktor', { font: 'black', fill: ['#ffffff', '#8ac8ff', '#1f7ae0'], edge: '#0a1c33' }], cats: ['Action'] },
+    reaktor: { tex: ['mesh', 'metaldark'], skin: 'metal', logo: ['Reaktor', { font: 'black', fill: ['#ffffff', '#8ac8ff', '#1f7ae0'], edge: '#0a1c33' }], cats: ['Action'] },
     doppelblick: { skin: 'felt', full: 1, logo: ['Doppel\nblick', { font: 'bangers', fill: ['#fff27a', '#ffc01c'], edge: '#0a3a1c' }], cats: ['Action', 'Top20'] },
     laserhockey: { skin: 'neon', neon: '#2f8aff', logo: ['Laser\nhockey', { style: 'neon', fill: ['#35b8ff'] }], cats: ['Action', 'Top20'] },
     billard: { skin: 'wooddark', logo: ['Billard', { font: 'rye', fill: ['#ffffff', '#c8e8d0', '#4aae6a'], edge: '#04190c' }], cats: ['Action', 'Klassiker'] },
     kanonenboote: { skin: 'navy', logo: ['Kanonen\nboote', { font: 'black', fill: ['#ffffff', '#a8d0f0'], edge: '#04224a' }], cats: ['Action'] },
     bollwerk: { skin: 'steel', logo: ['Bollwerk', { font: 'black', fill: ['#ffe9b0', '#c0702a'], edge: '#1c0a04' }], cats: ['Strategie', 'Action'] },
-    rennen: { skin: 'steel', logo: ['5. Gang\nRennen', { font: 'black', fill: ['#ffe23c', '#ff5a14'], edge: '#1c0a04' }], cats: ['Action', 'Top20'] },
+    rennen: { tex: ['asphalt', 'metaldark'], skin: 'steel', logo: ['5. Gang\nRennen', { font: 'black', fill: ['#ffe23c', '#ff5a14'], edge: '#1c0a04' }], cats: ['Action', 'Top20'] },
   };
   const DEF = { skin: 'blue', cats: [] };
 
@@ -140,6 +141,7 @@
       if (f.startsWith('tex:')) { Art.use(f.slice(4)); s.setProperty('--frame', 'var(--tex-' + f.slice(4) + ')'); } else s.setProperty('--frame', 'linear-gradient(160deg,' + Art.lighter(f, 0.35) + ',' + f + ' 45%,' + Art.darker(f, 0.3) + ')');
       s.setProperty('--ground', b); s.setProperty('--fr', r + 'px'); stage.classList.add('framed');
     }
+    if (t.tex) Art.use(...t.tex);
     if (t.back) { s.setProperty('--cb', Faces.back(...t.back)); }
   }
   /** Logo eines Spiels als SVG-Text. */

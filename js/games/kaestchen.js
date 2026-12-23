@@ -77,8 +77,11 @@
           gBoxes.appendChild(rect);
           boxRects[r][c] = rect;
           if (special[r][c]) {
-            const t = svgEl('text', { x: x + S / 2, y: y + S / 2 + 12, 'text-anchor': 'middle', class: 'db-special ' + special[r][c] });
-            t.textContent = special[r][c] === 'bomb' ? '💣' : special[r][c] === 'x2' ? '×2' : '×3';
+            if (special[r][c] === 'bomb') { gBoxes.appendChild(Kit.sym('bombe', x + S / 2, y + S / 2, S * 0.66)); continue; }
+            const three = special[r][c] === 'x3', a = S * 0.62;
+            gBoxes.appendChild(svgEl('rect', { x: x + (S - a) / 2, y: y + (S - a) / 2, width: a, height: a, rx: 9, fill: Kit.lin(svg, three ? ['#ffc08a', '#ff7a1c', '#b83c00'] : ['#fff3a0', '#ffd21c', '#c98a00']), stroke: '#fff', 'stroke-width': 2 }));
+            const t = svgEl('text', { x: x + S / 2, y: y + S / 2 + 11, 'text-anchor': 'middle', class: 'db-special ' + special[r][c] });
+            t.textContent = three ? '×3' : '×2';
             gBoxes.appendChild(t);
           }
         }
@@ -133,7 +136,7 @@
             owner[r][c] = turn;
             scores[turn] += VALUE[special[r][c]];
             if (special[r][c] === 'bomb') bomb = true;
-            boxRects[r][c].style.fill = ctx.players[turn].color;
+            boxRects[r][c].style.fill = Kit.rad(svg, [Art.lighter(ctx.players[turn].color, 0.45), ctx.players[turn].color, Art.darker(ctx.players[turn].color, 0.4)], 0.4, 0.3, 0.9);
             boxRects[r][c].classList.add('owned');
           });
           ctx.setScore(turn, scores[turn]);
