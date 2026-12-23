@@ -748,7 +748,7 @@
         lastTo = k;
         if (victim && victim.pi !== turn) { pieces[victim.pi][victim.j] = null; ctx.toast(ctx.players[turn].name + ' wirft ' + ctx.players[victim.pi].name + ' raus', 1200); ctx.sound('boom'); }
         else ctx.sound('tap');
-        if (k === G.castle) { phase = 'over'; render(); ctx.setActive(null); ctx.finish({ winners: [turn], scores: ctx.players.map((_, pi) => -Math.min(...pieces[pi].map((x) => (x == null ? 99 : dist(x))))), unit: '' }); return; }
+        if (k === G.castle) { phase = 'over'; render(); ctx.setActive(null); ctx.finish({ winners: [turn], note: ctx.players[turn].name + ' hat die Burg erobert.' }); return; }
         if (barriers.has(k)) {
           barriers.delete(k);
           phase = 'place'; sel = -1; ctx.sound('good');

@@ -205,8 +205,9 @@
         const s = seats[i];
         if (!s || s.shown === v) return;
         s.scoreEl.innerHTML = Sym.rich(v == null ? '' : v);
-        if (typeof v === 'number' && typeof s.shown === 'number') gain(s, v - s.shown);
-        s.shown = v;
+        const num = typeof v === 'number' ? v : /^\d+(?!.*Schritte)/.test(v || '') ? parseInt(v, 10) : null;
+        if (num != null && s.num != null) gain(s, num - s.num);
+        s.shown = v; s.num = num;
       },
       setStatus(i, text) { const s = seats[i]; if (s) s.statusEl.innerHTML = Sym.rich(text || ''); },
       setActive(i) {

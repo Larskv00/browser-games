@@ -140,13 +140,15 @@ const WINDOWS = +process.env.WINDOWS || 8;
   job('wuerfelflitzer Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('wuerfelflitzer', 2, []);
     await page.waitForTimeout(2000);
-    const fdice = await page.$$eval('.zone[data-seat="0"] .wf-dice .die', (ds) => ds.map((d) => d.querySelectorAll('.pip').length));
-    let flips = 0;
-    for (const v of fdice) {
-      const t = await page.$('.zone[data-seat="0"] .wf-tile:not(.done):text-is("' + v + '")') || await page.$('.zone[data-seat="0"] .wf-tile.star:not(.done)');
-      if (t) { await t.click({ force: true }); flips++; }
-    }
-    check('Würfelflitzer: passende Plättchen drehen sich um', (await page.$eval('.zone[data-seat="0"] .zone-score', (e) => +e.textContent)) === flips);
+    const z = '.zone[data-seat="0"] ', tile = (v) => page.click(z + '.wf-tile[data-t="' + (v - 1) + '"]', { force: true });
+    const [a, b] = await page.evaluate(() => Table.current().instance.dice());
+    const score = () => page.$eval(z + '.zone-score', (e) => +e.textContent);
+    const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((v) => v !== a && v !== b && v !== a + b);
+    await tile(wrong); await W(60);
+    check('Würfelflitzer: falsche Zahl bleibt liegen', (await page.$$(z + '.wf-tile.done')).length === 0);
+    await tile(a); await W(60);
+    check('Würfelflitzer: Würfel klappt seine Zahl um', (await score()) === a);
+    if (a + b <= 9 && a + b !== b) { await tile(a + b); await W(60); check('Würfelflitzer: Summe geht nicht mehr, wenn ein Würfel weg ist', !(await page.$(z + '.wf-tile[data-t="' + (a + b - 1) + '"].done'))); }
   });
   // Würfelspiele gegeneinander, Computer gegen Computer
   for (const [id, n] of [['bluffwuerfel', 2], ['gipfelsturm', 3], ['kippwuerfel', 2]]) {
@@ -489,8 +491,11 @@ const WINDOWS = +process.env.WINDOWS || 8;
     const humanTurn = await page.$('.bar[data-seat="0"].active');
     if (humanTurn) {
       await page.click('.td-mid .card[data-i="0"]');
+      check('31: eigene Karten liegen verdeckt', (await page.$$('.bar .card.up')).length === 0);
+      await page.click('.bar[data-seat="0"] .hand .card[data-i="0"]'); await W(100);
       await page.click('.bar[data-seat="0"] .hand .card[data-i="0"]');
       await page.waitForTimeout(200);
+      check('31: nach dem Zug wieder verdeckt', (await page.$$('.bar .card.up')).length === 0);
       check('31: Tausch wechselt den Zug', !(await page.$('.bar[data-seat="0"].active')));
     }
   });

@@ -47,7 +47,9 @@
         const acts = el('div.pk-acts', fold, call, pick, raise, all);
         ctx.bars[pi].controls.append(hand, eye, acts);
         const mine = () => !p.cpu && !busy && phase === 'bet' && toAct === pi;
-        ctx.tap(eye, () => { if (!p.cpu) { eyes[pi] = !eyes[pi]; render(); } });
+        const look = () => { if (!p.cpu && phase !== 'runout') { eyes[pi] = !eyes[pi]; ctx.sound('flap'); render(); } };
+        ctx.tap(eye, look);
+        ctx.tap(hand, look);
         ctx.tap(fold, () => { if (mine()) act(pi, 'fold'); });
         ctx.tap(call, () => { if (mine()) act(pi, 'call'); });
         ctx.tap(minus, () => { if (mine()) { raiseTo = Math.max(minRaiseTo(pi), raiseTo - blinds[1]); render(); } });
@@ -125,6 +127,7 @@
           }
         }
         acted.add(i);
+        eyes[i] = false; // nach dem Zug sind die eigenen Karten wieder verdeckt
         const label = type === 'fold' ? 'passt' : type === 'call' ? (bet[i] === 0 || (cur === bet[i] && contrib[i] === bet[i] && cur === 0) ? 'schiebt' : allin[i] ? 'All-in' : 'geht mit') : allin[i] ? 'All-in ' + bet[i] : 'erhöht auf ' + bet[i];
         lastAction[i] = label;
         toAct = nextFrom(i, actionable);
@@ -281,7 +284,7 @@
     icon: svgBox('#145c3c', miniCard(34, 52, 'A', false, -12) + miniCard(52, 50, 'A', true, 8) + '<circle cx="74" cy="74" r="10" fill="#ffc83d" stroke="#b98400" stroke-width="3"/><circle cx="70" cy="28" r="8" fill="#ff4f6d" stroke="#fff" stroke-width="2" stroke-dasharray="3 2"/>'),
     description: 'No-Limit-Poker mit zwei eigenen Karten und fünf Gemeinschaftskarten. 30 Sekunden pro Zug.',
     rules: [
-      'Jeder bekommt 2 verdeckte Karten. Tippe 👁, um sie zu sehen oder wieder zu verdecken.',
+      'Jeder bekommt 2 verdeckte Karten. Tippe 👁 oder deine Karten an, um sie zu sehen. Nach deinem Zug werden sie wieder verdeckt.',
       'In vier Setzrunden (vor dem Flop, Flop, Turn, River) kannst du passen, schieben, mitgehen, setzen oder erhöhen. Es gibt kein Limit, All-in ist jederzeit möglich.',
       'Die beste Fünf-Karten-Hand aus deinen 2 Karten und den 5 offenen Karten gewinnt den Pot. Nebentöpfe werden automatisch verteilt.',
       'Du hast 30 Sekunden pro Zug, danach wird geschoben oder gepasst. Die Blinds steigen alle 4 Hände. Nach 15 Händen gewinnt, wer die meisten Chips hat.',

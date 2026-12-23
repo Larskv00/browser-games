@@ -29,7 +29,7 @@
       '<path d="M50 14l4 10h-8z" fill="#ffc83d"/></svg>',
     description: 'Jede Runde legen alle verdeckt eine von zwei Karten. Die höchste gewinnt alles.',
     rules: [
-      'Du hast immer zwei Karten in deiner Leiste. Tippe eine an, sie wird verdeckt gelegt.',
+      'Du hast immer zwei verdeckte Karten in deiner Leiste. Tippe sie an, um sie anzusehen, und tippe dann die an, die du legen willst.',
       'Haben alle gelegt, werden die Karten aufgedeckt. Die höchste Karte (Ass ist am höchsten) gewinnt alle Karten der Runde.',
       'Bei Gleichstand an der Spitze bleiben die Karten liegen und gehen an den nächsten Rundensieger.',
       'Sind die Karten aufgebraucht, gewinnt, wer die meisten Karten erbeutet hat.',
@@ -42,6 +42,7 @@
       const hands = piles.map((p) => [p.pop(), p.pop()].map((c) => { c.up = true; return c; }));
       const played = ctx.players.map(() => null);
       const won = ctx.players.map(() => 0);
+      const open = ctx.players.map(() => false); // wer sich gerade seine Karten ansieht
       let pot = [];
       let reveal = false;
       const power = (c) => (c.r === 1 ? 14 : c.r);
@@ -53,32 +54,41 @@
       ctx.center.appendChild(area);
 
       const handBoxes = ctx.players.map((p, pi) => {
-        const box = el('div.hand');
+        const box = el('div.hand.peek');
         ctx.bars[pi].controls.appendChild(box);
         ctx.tap(box, (e) => {
           const t = e.target.closest('.card[data-i]');
-          if (!t || reveal || played[pi] || p.cpu) return;
+          if (!t || reveal || p.cpu) return;
+          if (!open[pi] || played[pi]) { open[pi] = !open[pi]; ctx.sound('flap'); render(); return; }
           play(pi, +t.dataset.i);
         });
         return box;
       });
 
       function render() {
-        hands.forEach((h, pi) => showCards(handBoxes[pi], h, { faceUp: true }));
+        hands.forEach((h, pi) => showCards(handBoxes[pi], h, { faceUp: open[pi] }));
         slots.forEach((s, pi) => {
           const c = played[pi];
           const box = s.firstChild;
           box.replaceChildren(c ? C.cardEl(c, reveal) : el('div.card.slot', { text: '?' }));
         });
         potEl.textContent = pot.length ? pot.length + ' Karten im Topf' : '';
-        ctx.players.forEach((_, i) => { ctx.setScore(i, won[i]); ctx.setStatus(i, reveal ? '' : played[i] ? 'gelegt' : 'Wähle eine Karte'); });
+        ctx.players.forEach((_, i) => { ctx.setScore(i, won[i]); ctx.setStatus(i, reveal || ctx.players[i].cpu ? '' : played[i] ? 'gelegt' : open[i] ? 'Lege eine Karte' : 'Karten antippen zum Ansehen'); });
       }
 
       function play(pi, idx) {
+        if (played[pi] || !hands[pi][idx]) return;
         played[pi] = hands[pi].splice(idx, 1)[0];
+        open[pi] = false;
         ctx.sound('tap');
         render();
         if (played.every(Boolean)) ctx.after(450, resolve);
+      }
+
+      /** Der Computer spielt meist die hohe Karte, vor allem wenn viel im Topf liegt. */
+      function cpuPick(i) {
+        const h = hands[i], hi = h.length > 1 && power(h[1]) > power(h[0]) ? 1 : 0;
+        return h.length > 1 && ctx.rng() < (pot.length ? 0.15 : power(h[hi]) > 11 ? 0.25 : 0.55) ? 1 - hi : hi;
       }
 
       function resolve() {
@@ -89,6 +99,7 @@
         pot.push(...played);
         if (best.length === 1) {
           won[best[0]] += pot.length;
+          ctx.fx.burst(slots[best[0]], { n: 20, kind: 'star', colors: [ctx.players[best[0]].color, '#fff', '#ffe14a'], size: 8, speed: 320 });
           slots[best[0]].classList.add('win');
           ctx.sound('good');
           pot = [];
@@ -111,12 +122,12 @@
         }
         render();
         ctx.players.forEach((p, i) => {
-          if (p.cpu) ctx.after(400 + ctx.rng() * 700, () => play(i, ctx.rng.int(hands[i].length)));
+          if (p.cpu) ctx.after(400 + ctx.rng() * 700, () => play(i, cpuPick(i)));
         });
       }
 
       render();
-      ctx.players.forEach((p, i) => { if (p.cpu) ctx.after(500 + ctx.rng() * 600, () => play(i, ctx.rng.int(2))); });
+      ctx.players.forEach((p, i) => { if (p.cpu) ctx.after(500 + ctx.rng() * 600, () => play(i, cpuPick(i))); });
     },
   });
 

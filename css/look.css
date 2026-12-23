@@ -729,3 +729,17 @@
 .bn-btn.won { opacity: 1; background: linear-gradient(180deg, #ffffff80, #fff0 46%), linear-gradient(180deg, #58d83a, #1c7a10); }
 .bn-cell.win { background: #ffe14a; animation: srhit .5s ease-in-out 2; }
 @container (aspect-ratio < 1.25) { .bn { grid-template-columns: auto auto; grid-template-rows: auto auto; align-content: center; --bw: min(46cqw, 52cqh); } .bn-top { grid-column: 1 / -1; width: auto; flex-direction: row; } .bn-ball { width: min(26cqw, 18cqh); } }
+
+/* Würfelflitzer: Klappzahlen */
+.wf-top { display: flex; align-items: center; justify-content: center; gap: 1.2em; position: relative; }
+.wf-info { min-width: 5.2em; text-align: right; color: #fff; font: 400 clamp(14px, .95em, 26px) 'Lilita One', system-ui; text-shadow: 0 2px 3px #000b; }
+.wf-time { width: 6em; height: 10px; border-radius: 9px; overflow: hidden; background: #000a; box-shadow: 0 0 0 2px #ffffff60; }
+.wf-time i { display: block; height: 100%; transform-origin: 0 50%; background: linear-gradient(90deg, #ff4a5a, #ffd21c 50%, #58d83a); }
+.wf-dice .die.wait { opacity: .35; }
+.wf-dice .die.spent { opacity: .35; filter: grayscale(.8); }
+.wf-tile { position: relative; perspective: 500px; background: none !important; box-shadow: none !important; cursor: pointer; touch-action: none; }
+.wf-tile .wf-face, .wf-tile .wf-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 14%; font-weight: 400; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .3s cubic-bezier(.4, 0, .3, 1.3); }
+.wf-tile .wf-face { background: linear-gradient(150deg, #ffffffc0, #ffffff10 45%, #0002), var(--tex-metal); box-shadow: 0 0 0 3px #2a1208, 0 0 0 5px #a8683a, 0 0 0 6px #1c0a04, inset 0 -5px 8px #0004, 0 5px 9px #000a; }
+.wf-tile .wf-back { color: #7dff7a; transform: rotateX(-180deg); background: linear-gradient(#0006, #0003), var(--tex-leather); box-shadow: 0 0 0 3px #2a1208, 0 0 0 5px #a8683a, 0 0 0 6px #1c0a04, inset 0 4px 10px #000c; }
+.wf-tile.done .wf-face { transform: rotateX(180deg); }
+.wf-tile.done .wf-back { transform: none; }
