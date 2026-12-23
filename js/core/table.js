@@ -287,7 +287,7 @@
       stage.style.setProperty('--exy', (tall ? B + 8 : 8) + 'px');
       const cw = W - (has.left ? B : 0) - (has.right ? B : 0), ch = H - (has.top ? B : 0) - (has.bottom ? B : 0);
       // Logos in den freien Ecken neben dem Spielfeld
-      const room = (cw - Math.min(cw, ch)) / 2;
+      const room = (cw - Math.min(cw, ch * (Themes.get(game.id).ratio || 1))) / 2;
       marks.forEach((m, i) => {
         const w = Math.min(room * 0.72, H * 0.3);
         m.hidden = room < 110 || (i === 1 && players.length < 2);

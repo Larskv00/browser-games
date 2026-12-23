@@ -127,7 +127,7 @@
             s.render();
           } else if (movesLeft <= 0) st.done('Keine Züge mehr');
         },
-        hud: () => 'Level ' + level + ' · ' + movesLeft + ' Züge · ' + goals.map((x) => '<span class="goal">' + G.gemHtml(x.k) + (x.n > 0 ? x.n : '✓') + '</span>').join(''),
+        hud: () => 'Level ' + level + ' · ' + movesLeft + ' Züge ' + goals.map((x) => '<span class="goal">' + G.gemHtml(x.k) + (x.n > 0 ? x.n : '✓') + '</span>').join(''),
       });
       return { render: s.render };
     },
@@ -313,7 +313,7 @@
         v.board.style.top = (top + parseFloat(v.board.style.top)) + 'px';
         const ball = (t) => t.gray ? '<span class="marble gray' + (t.gray === 1 ? ' cracked' : '') + '"></span>' : '<span class="marble" style="--g:' + C[t.n % 7] + '">' + t.n + '</span>';
         hud.style.fontSize = Math.min(cs * 0.45, top * 0.5) + 'px';
-        hud.innerHTML = '<span class="next-label">Nächste:</span> <span class="next-marble">' + ball(next) + '</span> <span class="next-label">· graue Reihe in ' + (12 - (drops % 12)) + '</span>';
+        hud.innerHTML = '<span class="next-label">Nächste:</span> <span class="next-marble">' + ball(next) + '</span> <span class="next-label">· Reihe in ' + (12 - (drops % 12)) + '</span>';
         const items = [];
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const t = g[r][c]; if (t) items.push({ id: t.id, r, c, html: ball(t) }); }
         v.sync(items);

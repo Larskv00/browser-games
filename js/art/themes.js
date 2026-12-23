@@ -97,7 +97,7 @@
     backgammon: { skin: 'wooddark', logo: ['Back\ngammon', { font: 'rye', fill: ['#ffe9b0', '#c07f34'], edge: '#1c0c03' }], cats: ['Brett', 'Klassiker', 'Top20'] },
     parchis: { skin: 'stone', logo: ['Parchís'.replace('í', 'i'), { font: 'bangers', colors: ['#e8303a', '#2f7be0', '#2fae4a', '#ffc41c'], edge: '#3a2408' }], cats: ['Brett', 'Klassiker', 'Top20'] },
     weltreise: { skin: 'wood', logo: ['Welt\nreise', { font: 'lilita', fill: ['#ffffff', '#ffe27a', '#f0a01c'], edge: '#1c3a08' }], cats: ['Brett', 'Top20', 'Klassiker'] },
-    sternenreise: { skin: 'navy', logo: ['Sternen\nreise', { font: 'orbitron', fill: ['#ffffff', '#ffcf7a', '#e0702a'], edge: '#140612' }], cats: ['Brett'] },
+    sternenreise: { ratio: 1.35, skin: 'navy', logo: ['Sternen\nreise', { font: 'orbitron', fill: ['#ffffff', '#ffcf7a', '#e0702a'], edge: '#140612' }], cats: ['Brett'] },
     burgsturm: { skin: 'stone', logo: ['Burg\nsturm', { font: 'uncial', fill: ['#fff2c0', '#d08a2a'], edge: '#2a1406' }], cats: ['Brett', 'Strategie'] },
     seeschlacht: { tex: ['metaldark', 'metalblue'], skin: 'navy', frame: null, logo: ['See\nschlacht', { font: 'black', fill: ['#f0f6fa', '#7a90a4'], edge: '#08121c' }], cats: ['Strategie', 'Klassiker'] },
     umdreher: { tex: ['metallight'], skin: 'woodred', logo: ['Um\ndreher', { font: 'lilita', colors: ['#2f7be0', '#35c06a'], edge: '#1c0806' }], cats: ['Brett', 'Strategie'] },

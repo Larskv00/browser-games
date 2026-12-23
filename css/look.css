@@ -522,5 +522,6 @@
 .fs-imgs .fs-img { flex: 0 0 auto; width: min(47cqw, 116cqh); height: auto; aspect-ratio: 100 / 70; max-width: none; max-height: none; }
 @container (aspect-ratio < 1.6) { .fs-imgs .fs-img { width: min(94cqw, 56cqh); } }
 .zone.hud-side .solo-board { overflow: visible; }
-.zone.small.hud-side .solo-hud { font-size: 14px; }
+.stage:not(.solo) .hud-side .solo-hud { font-size: 14px; }
 .solo-hud .next-label, .solo-hud em { color: #fff; opacity: 1; font-style: normal; font-size: 1em; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 8px #000c; }
+.stage:not(.solo) .hud-side .goal { margin-left: .4em; }
