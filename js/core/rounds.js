@@ -13,7 +13,7 @@
     symbolwuerfel: S(5), klopfpoker: S(5), reaktor: S(5), doppelblick: S(3), schlangen: S(3), rennen: S(3), wuerfelflitzer: S(1, [1, 2, 3]),
     // Puzzles im eigenen Bereich
     solitaer: S(2, [1, 2, 3, 5]), 'solitaer-tipp': S(2, [1, 2, 3, 5]), teppich: S(3), golf: S(5), 'drei-tuerme': S(5), 'dschungeltuerme': S(1, [1, 2, 3]), paare: S(5), elf: S(5),
-    verdoppler: S(1, [1, 2, 3, 5]), wuerfelfusion: S(3), schiebebild: S(3), blockraster: S(3), symbolreihen: S(3), fruchtgruppen: S(5), wollknaeuel: S(3), kristallkette: S(5), murmelfall: S(3),
+    verdoppler: S(1, [1, 2, 3, 5]), wuerfelfusion: S(3), schiebebild: S(3), blockraster: S(3), symbolreihen: S(1, [1, 2, 3]), fruchtgruppen: S(5), wollknaeuel: S(3), kristallkette: S(3), murmelfall: S(3),
     bonbongarten: S(3), dreierkette: S(3), auftragsmatch: S(3), pharaonenschatz: S(1, [1, 2, 3]), schatzsuche: S(5), reihenschieber: S(3), steigflut: S(3),
     tempelbloecke: S(3), picknickkorb: S(3), mahjong: S(1, [1, 2, 3, 5]), sphero: S(3), blasen2048: S(3),
     // lange Partien mit eigener Zählung

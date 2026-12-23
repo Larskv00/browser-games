@@ -98,7 +98,7 @@
           end();
         });
         ctx.timeLeft = () => timer.left();
-        return { destroy() { states.forEach((s) => s.ro.disconnect()); } };
+        return { states, destroy() { states.forEach((s) => s.ro.disconnect()); } };
       },
     }));
   }

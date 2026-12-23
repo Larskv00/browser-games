@@ -1,6 +1,6 @@
 /*
  * Match-3-Familie mit gemeinsamer Engine: Steine tauschen (oder Reihen schieben), 3 gleiche in einer Linie verschwinden.
- * Varianten: Bonbongarten, Dreierkette, Auftragsmatch, Pharaonenschatz, Schatzsuche, Reihenschieber, Steigflut.
+ * Varianten: Bonbongarten, Dreierkette, Auftragsmatch, Schatzsuche, Reihenschieber, Steigflut.
  */
 (function () {
   'use strict';
@@ -9,7 +9,6 @@
   const box = (accent, inner) => '<svg viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="16" fill="' + accent + '33"/>' + inner + '</svg>';
   const C = G.GEM_COLORS;
   const gemSvg = (x, y, k, s) => '<circle cx="' + x + '" cy="' + y + '" r="' + (s || 9) + '" fill="' + C[k] + '"/>';
-  const ANUBIS = ['🏺', '🪲', '👁️', '🐍', '🔱', '☀️'];
 
   function engine(st, o) {
     const R = o.rows || 8, Cn = o.cols || 8, K = o.colors || 6;
@@ -23,7 +22,7 @@
     if (o.rising) for (let r = 0; r < Math.floor(R / 2); r++) g[r].fill(null);
     const hud = el('div.solo-hud');
     st.body.appendChild(hud);
-    const v = G.view(st.body);
+    const v = G.view(st.body, { fx: st.ctx.fx });
     let sel = null, busy = false, newIds = new Set(), chain = 0;
     const S = { g, hud, v, R, Cn, render: null, level: 1 };
 
@@ -212,7 +211,7 @@
     function render(W, H) {
       W = W || st.body.clientWidth; H = H || st.body.clientHeight;
       if (!W || !H) return;
-      const top = o.hud ? H * 0.12 : 0;
+      const top = o.hud ? G.headroom(st, H, 0.12, H * Cn / R) : 0;
       v.layout(R, Cn, W, H - top, 0.03);
       v.board.style.top = (top + parseFloat(v.board.style.top)) + 'px';
       if (o.hud) { hud.style.fontSize = Math.max(12, Math.min(top * 0.42, 22)) + 'px'; hud.innerHTML = o.hud(S); }
@@ -268,17 +267,6 @@
         after(S) { if (tasks.every((t) => t.n <= 0)) { st.add(250 + done * 50); done++; st.ctx.sound('win'); newTask(); S.render(); } else S.render(); },
       });
       return { render: s.render };
-    },
-  }));
-
-  Table.registerSolo(Object.assign({}, common, {
-    id: 'pharaonenschatz', name: 'Pharaonenschatz', accent: '#d9a441',
-    icon: box('#d9a441', '<path d="M50 16L84 80H16z" fill="#d9a441"/><path d="M50 16L84 80H50z" fill="#b8862b"/><text x="50" y="72" font-size="22" text-anchor="middle">👁️</text>'),
-    description: 'Match-3 mit wertvollen Symbolen. Seltene Symbole bringen mehr Punkte.',
-    rules: ['Tausche benachbarte Symbole, damit 3 gleiche in einer Linie stehen.', 'Jedes Symbol hat einen eigenen Wert: 🏺 10, 🪲 15, 👁️ 20, 🐍 25, 🔱 30, ☀️ 40.', '4er-Reihen ergeben Bomben oder Blitze, 5er-Reihen einen Stern. Nach 3 Minuten zählen die Punkte.'],
-    setup(st) {
-      const VAL = [10, 15, 20, 25, 30, 40];
-      return { render: engine(st, { colors: 6, symbols: ANUBIS, specials: 'lines', value: (k) => VAL[k] }).render };
     },
   }));
 

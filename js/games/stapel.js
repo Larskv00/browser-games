@@ -20,7 +20,7 @@
     setup(st) {
       const R = 10, Cn = 8;
       let blocks = [];
-      const v = G.view(st.body);
+      const v = G.view(st.body, { fx: st.ctx.fx });
       const occ = () => {
         const o = Array.from({ length: R }, () => Array(Cn).fill(null));
         blocks.forEach((b) => { for (let i = 0; i < b.len; i++) o[b.r][b.c + i] = b; });

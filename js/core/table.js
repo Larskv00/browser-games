@@ -302,6 +302,7 @@
 
     current = {
       game, ctx,
+      get instance() { return instance; },
       destroy() {
         over = true;
         clearTimeout(sceneTimer);

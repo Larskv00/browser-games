@@ -76,7 +76,7 @@
     bonbongarten: { skin: 'wood', frame: ['#ffd2ee', 'rgba(8,60,80,.62)', 18], logo: ['Bonbon\ngarten', { font: 'lilita', fill: ['#fff27a', '#ff9d1c'], edge: '#8a1c5a' }], cats: ['Match3', 'Top20'] },
     dreierkette: { skin: 'purple', frame: ['#7a3fd0', 'rgba(12,2,28,.82)', 10], logo: ['Dreier\nkette', { font: 'orbitron', fill: ['#ffffff', '#a8c8ff', '#7a4af0'], edge: '#12052e' }], cats: ['Match3', 'Top20', 'Klassiker'] },
     auftragsmatch: { skin: 'blue', frame: ['#3f8df0', 'rgba(3,14,50,.8)', 14], logo: ['Auftrags\nmatch', { font: 'bangers', colors: ['#ffd23c', '#4ae0f0'], edge: '#071a4a' }], cats: ['Match3'] },
-    pharaonenschatz: { skin: 'sand', frame: ['tex:sandstone', 'rgba(50,26,6,.78)', 4], logo: ['Pharaonen\nschatz', { font: 'cinzel', fill: ['#fff0a8', '#e0a02a'], edge: '#3a1c04' }], cats: ['Match3'] },
+    pharaonenschatz: { ratio: 9, skin: 'sand', frame: ['tex:sandstone', 'rgba(50,26,6,.78)', 4], logo: ['Pharaonen\nschatz', { font: 'cinzel', fill: ['#fff0a8', '#e0a02a'], edge: '#3a1c04' }], cats: ['Match3'] },
     schatzsuche: { skin: 'wood', frame: ['tex:wood', 'rgba(70,40,10,.7)', 6], logo: ['Schatz\nsuche', { font: 'pirata', fill: ['#ffe27a', '#e8921c'], edge: '#3a1a04' }], cats: ['Match3'] },
     reihenschieber: { skin: 'purple', frame: ['tex:hazard', 'rgba(22,6,44,.88)', 4], logo: ['Reihen\nschieber', { font: 'bangers', fill: ['#c8f0ff', '#2f9af0'], edge: '#1c0540' }], cats: ['Match3'] },
     steigflut: { tex: ['blocksnight'], skin: 'wooddark', frame: ['tex:hazard', 'rgba(20,10,4,.72)', 4], logo: ['Steig\nflut', { font: 'bangers', colors: ['#b05af0', '#e8303a'], edge: '#140a1c' }], cats: ['Match3', 'Action'] },
