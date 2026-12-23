@@ -17,6 +17,7 @@
     laut: svg(SPEAKER + '<path d="M32 17q5 7 0 14M37 12q9 12 0 24"/>'),
     stumm: svg(SPEAKER + '<path d="M32 18l11 12M43 18L32 30"/>'),
     voll: svg('<path d="M7 17V7h10M31 7h10v10M41 31v10H31M17 41H7V31"/>'),
+    pokal: svg('<path d="M15 7h18v12a9 9 0 0 1-18 0zM15 11H7c0 8 3 11 9 12M33 11h8c0 8-3 11-9 12M24 28v7M15 41h18M19 41c0-4 2-6 5-6s5 2 5 6"/>'),
     links: svg('<path d="M30 8L14 24l16 16" stroke-width="7"/>'),
     rechts: svg('<path d="M18 8l16 16-16 16" stroke-width="7"/>'),
     figur: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="5"/><path d="M3 23c0-7 4-10 9-10s9 3 9 10z"/></svg>',
@@ -118,7 +119,7 @@
     root.appendChild(el('div.menu',
       el('header.menu-head', count,
         el('h1.menu-logo', { 'aria-label': 'Spieletisch', html: Letters.svg('Spieletisch', { font: 'lilita', colors: ['#ff5a5a', '#ffd21c', '#5ad24a', '#4ab4ff'], edge: '#0b1650' }) }),
-        el('div.menu-actions', soundBtn, iconBtn('voll', 'Vollbild', fullscreen))),
+        el('div.menu-actions', iconBtn('pokal', 'Bestenlisten', () => { U.sound('tap'); Best.overview(root, games); }), soundBtn, iconBtn('voll', 'Vollbild', fullscreen))),
       main, dots, feat,
       el('footer.menu-foot', players, nav, sort)));
     const ro = new ResizeObserver(() => fill(true));
@@ -139,7 +140,8 @@
   /** Spielerwahl aufbauen. mem = { count, cpu[] } wird verändert, start() beginnt das Spiel. */
   function setup(root, game, mem, colors, start, back) {
     const scene = el('canvas.scene');
-    const counts = el('div.count-row'), table = el('div.seat-table');
+    const counts = el('div.count-row'), table = el('div.seat-table'), rounds = el('div.round-row'), best = el('div.setup-best');
+    const cfg = Rounds.get(game.id);
     const wrap = el('div.setup', { style: { '--accent': game.accent || '#7c5cff' } }, scene, el('div.setup-dim'));
     Themes.apply(wrap, game.id);
 
@@ -162,6 +164,17 @@
         if (game.cpu) seat.addEventListener('click', () => { mem.cpu[i] = !mem.cpu[i]; U.sound('tap'); render(); });
         table.appendChild(seat);
       }
+      rounds.replaceChildren(...cfg.opts.map((n) => {
+        const b = el('button.round-btn' + (mem.rounds === n ? '.on' : ''), { text: String(n), 'data-rounds': n, title: Rounds.word(n), 'aria-pressed': mem.rounds === n ? 'true' : 'false' });
+        b.addEventListener('click', () => { mem.rounds = n; U.sound('tap'); render(); });
+        return b;
+      }));
+      if (cfg.best) {
+        const top = Best.list(game.id, mem.rounds)[0];
+        const b = el('button.btn', { text: 'Bestenliste', 'data-action': 'best' });
+        b.addEventListener('click', () => { U.sound('tap'); Best.open(root, game, { rounds: mem.rounds, closed: render }); });
+        best.replaceChildren(el('span', { text: top ? 'Rekord über ' + Rounds.word(mem.rounds) + ': ' + top.n + ' mit ' + Best.num(top.s) : 'Über ' + Rounds.word(mem.rounds) + ' steht noch niemand auf der Liste.' }), b);
+      }
     }
     render();
 
@@ -177,6 +190,7 @@
       el('div.setup-seats',
         el('h2', { text: 'Wie viele spielen mit?' }), counts, table,
         game.cpu ? el('p.hint', { text: 'Tippe auf einen Platz, damit dort der Computer spielt.' }) : null,
+        el('h2', { text: 'Wie viele Runden?' }), rounds, cfg.best ? best : null,
         el('div.setup-actions', backBtn, startBtn))));
     root.appendChild(wrap);
 

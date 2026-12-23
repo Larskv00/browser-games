@@ -8,6 +8,7 @@
  *                links und rechts um 90° gedreht; auf schmalen Bildschirmen übereinander
  *  - gemalte Kulisse, Material der Anzeigen und Logo je Spiel (js/art)
  *  - Punkte, Status, Ergebnis-Anzeige, Aufräumen von Timern und Listenern
+ *  - mehrere Runden hintereinander (js/core/rounds.js), Bestenliste (js/core/best.js), Effekte (js/core/effects.js)
  */
 (function () {
   'use strict';
@@ -94,16 +95,19 @@
     const mem = setupMemory[game.id] || {
       count: Math.max(game.minPlayers, Math.min(game.defaultPlayers || 2, game.maxPlayers)),
       cpu: [false, false, false, false],
+      rounds: Rounds.get(game.id).def,
     };
     setupMemory[game.id] = mem;
     leaveScreen = Menu.setup(root, game, mem, COLORS, () => startGame(game, COLORS.slice(0, mem.count).map((c, i) => (
-      { index: i, name: c.name, color: c.color, dark: c.dark, cpu: !!(game.cpu && mem.cpu[i]) }))), showMenu);
+      { index: i, name: c.name, color: c.color, dark: c.dark, cpu: !!(game.cpu && mem.cpu[i]) })), null, mem.rounds), showMenu);
   }
 
   /* ------------------------------------------------------------- Spielstart */
 
-  function startGame(game, players) {
+  /** series = laufende Serie (nächste Runde) oder null für eine neue über `rounds` Runden. */
+  function startGame(game, players, series, rounds) {
     stopCurrent();
+    series = series || Rounds.create(game, players, rounds);
     root.innerHTML = '';
     const stage = el('div.stage.lay-' + (game.layout || 'board') + (players.length === 1 ? '.solo' : ''), { 'data-game': game.id, style: { '--accent': game.accent || '#7c5cff' } });
     const sceneEl = el('canvas.scene');
@@ -121,12 +125,43 @@
 
     const cleanups = [];
     let over = false;
+    // letzter Tipp: dort sprühen bei Erfolg die Funken
+    const last = { x: 0, y: 0, t: -1e9 };
+    const seatColor = (node) => { const s = node && node.closest && node.closest('[data-seat]'); return s && players[+s.dataset.seat] ? players[+s.dataset.seat].color : '#ffffff'; };
+    const touch = (e) => {
+      const b = stage.getBoundingClientRect();
+      last.x = e.clientX - b.left; last.y = e.clientY - b.top; last.t = performance.now(); last.c = seatColor(e.target);
+      Fx.ring(stage, last.x, last.y, last.c);
+    };
+    stage.addEventListener('pointerdown', touch, true);
     const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
 
     const ctx = {
       game, players, stage, seed,
       rng: U.rng(seed),
-      sound: U.sound,
+      /** Runde (ab 1) und Rundenzahl dieser Serie, Punkte aus den Runden davor. */
+      round: series.round, rounds: series.n, totals: series.totals.slice(),
+      sound(name) {
+        U.sound(name);
+        if (over) return;
+        const fresh = performance.now() - last.t < 220;
+        if (name === 'good' && fresh) Fx.burst(stage, last.x, last.y, { n: 12, kind: 'star', colors: ['#fff6b0', '#ffd21c', last.c], size: 6, speed: 230, gravity: [0, 200], life: 0.55 });
+        if (name === 'boom') { if (fresh) Fx.burst(stage, last.x, last.y, { n: 18, colors: ['#ffd21c', '#ff8a2a', '#ff4a2a', '#5a5a66'], size: 7, speed: 340, glow: 60 }); Fx.shake(ctx.shaker); }
+      },
+      /**
+       * Effekte an einem Element oder an [x, y] der Bühne:
+       * burst(wo, Optionen), pop(wo, Text, Optionen), shake(Element), banner(Text, Zusatz)
+       */
+      fx: {
+        burst(w, o) { const [x, y] = Array.isArray(w) ? w : Fx.at(stage, w); Fx.burst(stage, x, y, o); },
+        pop(w, text, o) {
+          const [x, y] = Array.isArray(w) ? w : Fx.at(stage, w), s = !Array.isArray(w) && w.closest('[data-seat]');
+          Fx.pop(stage, x, y, text, Object.assign({ rot: s ? seatRot(+s.dataset.seat) : 0 }, o));
+        },
+        shake: Fx.shake, bump: Fx.bump,
+        banner(text, sub, ms) { Fx.banner(stage, text, sub, players.length > 1, ms); },
+        flip: Fx.flip,
+      },
       el,
       get over() { return over; },
       on(target, type, fn, opts) {
@@ -166,7 +201,13 @@
         id = requestAnimationFrame(tick);
         cleanups.push(() => { alive = false; cancelAnimationFrame(id); });
       },
-      setScore(i, v) { const s = seats[i]; if (s) s.scoreEl.innerHTML = Sym.rich(v == null ? '' : v); },
+      setScore(i, v) {
+        const s = seats[i];
+        if (!s || s.shown === v) return;
+        s.scoreEl.innerHTML = Sym.rich(v == null ? '' : v);
+        if (typeof v === 'number' && typeof s.shown === 'number') gain(s, v - s.shown);
+        s.shown = v;
+      },
       setStatus(i, text) { const s = seats[i]; if (s) s.statusEl.innerHTML = Sym.rich(text || ''); },
       setActive(i) {
         seats.forEach((s, k) => s.root.classList.toggle('active', k === i));
@@ -184,7 +225,7 @@
       finish(result) {
         if (over) return;
         over = true;
-        setTimeout(() => showResult(game, players, result || {}, stage), 650);
+        setTimeout(() => showResult(game, players, result || {}, stage, series), 650);
       },
       /** Countdown-Anzeige im Stage-Zentrum, ruft fn nach Ablauf. */
       timerBar(seconds, onEnd) {
@@ -210,10 +251,36 @@
     else seats = buildBoard(stage, players, ctx, scene, game);
 
     function seatsTop() { return players.length > 1; }
+    /** Blickrichtung eines Platzes in Grad. */
+    function seatRot(i) { const s = seats[i]; return !s ? 0 : layout === 'zones' ? s.rot : { bottom: 0, top: 180, left: 90, right: -90 }[s.side]; }
+    ctx.seatRot = seatRot;
+    ctx.shaker = ctx.center || stage;
+    /** Zugewinn neben der Punktzahl zeigen; schnelle Folgen werden zusammengezählt. */
+    function gain(s, d) {
+      if (!d) return;
+      s.gain = (s.gain || 0) + d;
+      if (s.gainTimer) return;
+      s.gainTimer = setTimeout(() => {
+        s.gainTimer = 0;
+        const g = Math.round(s.gain * 10) / 10; s.gain = 0;
+        if (!g || !stage.isConnected || Fx.calm()) return;
+        Fx.bump(s.scoreEl);
+        const n = el('span.gain' + (g < 0 ? '.minus' : ''), { text: (g > 0 ? '+' : '−') + Math.abs(g), style: { left: s.scoreEl.offsetLeft + s.scoreEl.offsetWidth / 2 + 'px', top: s.scoreEl.offsetTop + 'px' } });
+        s.scoreEl.parentNode.appendChild(n);
+        setTimeout(() => n.remove(), 1100);
+      }, 90);
+    }
+    // Rundenzähler am Platz und Ansage
+    const wins = series.cfg.kind === 'wins';
+    if (series.n > 1 || series.round > 1) {
+      seats.forEach((s, i) => s.scoreEl.before(el('div.seat-round', el('span', { text: series.n > 1 ? 'Runde ' + series.round + '/' + series.n : 'Siege' }),
+        wins ? el('b', { rich: series.wins[i] + ' 🏆' }) : el('b', { text: Best.num(series.totals[i]) }))));
+      Fx.banner(stage, 'Runde ' + series.round, series.n > 1 ? 'von ' + series.n : '', players.length > 1);
+    }
 
     // Menü-Knopf
     const exitBtn = el('button.exit-btn' + (layout === 'zones' && players.length > 1 ? '.mid' : ''), { text: '✕', title: 'Spiel beenden', 'data-action': 'exit' });
-    exitBtn.addEventListener('click', () => confirmExit(stage, game, players));
+    exitBtn.addEventListener('click', () => confirmExit(stage, game, players, series.step));
     stage.appendChild(exitBtn);
 
     current = {
@@ -361,55 +428,80 @@
 
   /* -------------------------------------------------------------- Ergebnis */
 
-  function showResult(game, players, result, stage) {
+  function showResult(game, players, result, stage, series) {
     if (!current || current.ctx.stage !== stage) return;
-    const scores = result.scores || players.map(() => 0);
-    let winners = result.winners;
-    if (!winners) {
-      const max = Math.max(...scores);
-      winners = scores.map((s, i) => (s === max ? i : -1)).filter((i) => i >= 0);
-    }
-    const order = players.map((p, i) => i).sort((a, b) => {
-      const wa = winners.includes(a) ? 1 : 0;
-      const wb = winners.includes(b) ? 1 : 0;
-      if (wa !== wb) return wb - wa;
-      return scores[b] - scores[a];
-    });
-    const title = players.length === 1 ? 'Runde beendet' : winners.length === 0 ? 'Unentschieden!'
-      : winners.length === 1 ? players[winners[0]].name + ' gewinnt!'
-        : (winners.length === players.length ? 'Unentschieden!' : winners.map((i) => players[i].name).join(' & ') + ' gewinnen!');
+    const n = players.length, has = !!result.scores, scores = result.scores || players.map(() => 0);
+    const best = (v) => { const m = Math.max(...v); return v.map((x, i) => (x === m ? i : -1)).filter((i) => i >= 0); };
+    const roundWinners = result.winners || best(scores);
+    Rounds.book(series, has ? scores : null, n > 1 || result.winners ? roundWinners : []);
+    const sum = series.cfg.kind === 'sum', multi = series.n > 1, last = series.round >= series.n;
+    // Wertung: einzelne Runde nach Spielregel, mehrere Runden nach Gesamtpunkten oder Siegen
+    const value = !multi ? scores : sum ? series.totals : series.wins;
+    const winners = !multi ? roundWinners : best(value);
+    const order = players.map((p, i) => i).sort((a, b) => ((winners.includes(b) ? 1 : 0) - (winners.includes(a) ? 1 : 0)) || value[b] - value[a] || scores[b] - scores[a]);
+    const who = (w) => (w.length === 0 || (w.length === n && n > 1) ? 'Unentschieden!' : w.length === 1 ? players[w[0]].name + ' gewinnt!' : w.map((i) => players[i].name).join(' & ') + ' gewinnen!');
+    const title = !last ? 'Runde ' + series.round + ' von ' + series.n : n === 1 ? (multi ? 'Alle Runden geschafft' : 'Runde beendet') : who(winners);
+    const sub = !last && n > 1 ? (roundWinners.length === 1 ? players[roundWinners[0]].name + ' holt die Runde.' : roundWinners.length ? 'Gleichstand in dieser Runde.' : 'Unentschieden in dieser Runde.') : '';
     U.sound('win');
+    if (last) Fx.confetti(stage, winners.length && winners.length < n ? winners.map((i) => players[i].color) : []);
 
+    const unit = result.unit ? ' ' + result.unit : '';
+    const ov = el('div.overlay.result', { 'data-overlay': last ? 'result' : 'round' });
+    const saved = {}; // Eintrag je Spieler
+    const go = (fn) => () => { U.sound('tap'); fn(); };
+    const btn = (cls, text, act, fn) => { const b = el('button.btn' + cls, { text, 'data-action': act }); b.addEventListener('click', go(fn)); return b; };
+    const nextRound = (more) => { series.n += more; series.round++; startGame(game, players, series); };
+
+    /** Knopf zum Eintragen in die Bestenliste, auf beiden Tischseiten gleich. */
+    function enterBtn(i, flip) {
+      if (!last || !series.cfg.best || players[i].cpu) return null;
+      const pts = Math.round(value[i]), p = Best.place(game.id, series.n, pts);
+      if (!saved[i] && !p) return null;
+      const b = el('button.btn.enter' + (saved[i] ? '.done' : '.primary'), { text: saved[i] ? 'Eingetragen' : 'Eintragen', 'data-action': 'enter', 'data-p': i });
+      b.addEventListener('click', go(() => {
+        if (saved[i]) { Best.open(stage, game, { rounds: series.n, flip, mark: saved[i] }); return; }
+        Best.entry(stage, game, { player: players[i], score: pts, unit: result.unit, rounds: series.n, flip, done(e) { saved[i] = e; draw(); Best.open(stage, game, { rounds: series.n, flip, mark: e }); } });
+      }));
+      return b;
+    }
     function panel(flip) {
-      const again = el('button.btn.primary', { text: 'Nochmal', 'data-action': 'again' });
-      again.addEventListener('click', () => { U.sound('tap'); startGame(game, players); });
-      const menu = el('button.btn', { text: 'Menü', 'data-action': 'menu' });
-      menu.addEventListener('click', () => { U.sound('tap'); showMenu(); });
-      const change = el('button.btn', { text: 'Spieler ändern' });
-      change.addEventListener('click', () => { U.sound('tap'); showSetup(game); });
+      const li = (i, k) => el('li' + (winners.includes(i) && (last || n > 1) ? '.win' : ''), { style: { '--pc': players[i].color, '--i': k } },
+        el('span.seat-dot'), el('span.rn', { rich: players[i].name + (players[i].cpu ? ' 🤖' : '') }),
+        multi && sum && has ? el('span.rp', { text: (scores[i] < 0 ? '−' : '+') + Best.num(Math.abs(scores[i])) }) : null,
+        multi ? el('span.rs', { rich: sum ? Best.num(series.totals[i]) + unit : series.wins[i] + ' 🏆' })
+          : has ? el('span.rs', { text: Best.num(scores[i]) + unit }) : null,
+        !multi && !sum && series.round > 1 ? el('span.rp', { rich: series.wins[i] + ' 🏆' }) : null,
+        enterBtn(i, flip));
+      const acts = !last ? [btn('.primary', 'Nächste Runde', 'next', () => nextRound(0))] : [
+        btn('.primary', 'Nochmal', 'again', () => { if (!multi && !sum) nextRound(1); else startGame(game, players, null, series.step); }),
+        sum || multi ? btn('', 'Weiter: +' + Rounds.word(series.step), 'more', () => nextRound(series.step)) : null,
+        series.cfg.best ? btn('', 'Bestenliste', 'best', () => Best.open(stage, game, { rounds: series.n, flip })) : null,
+        btn('', 'Spieler ändern', 'players', () => showSetup(game))];
+      acts.push(btn('', 'Menü', 'menu', showMenu));
       return el('div.result-panel' + (flip ? '.flip' : ''),
         el('div.result-title', { text: title }),
-        result.note ? el('div.result-note', { text: result.note }) : null,
-        players.length > 1 || result.scores ? el('ol.result-list', order.map((i) => el('li' + (winners.includes(i) ? '.win' : ''), { style: { '--pc': players[i].color } },
-          el('span.seat-dot'), el('span.rn', { rich: players[i].name + (players[i].cpu ? ' 🤖' : '') }),
-          result.scores ? el('span.rs', { text: scores[i] + (result.unit ? ' ' + result.unit : '') }) : null))) : null,
-        el('div.result-actions', again, change, menu));
+        sub || result.note ? el('div.result-note', { text: [sub, result.note].filter(Boolean).join(' ') }) : null,
+        n > 1 || has ? el('ol.result-list' + (n > 2 ? '.many' : ''), order.map(li)) : null,
+        el('div.result-actions', acts));
     }
-    const ov = el('div.overlay.result', { 'data-overlay': 'result' },
-      players.length > 1 ? panel(true) : null,
-      panel(false));
+    function draw() { ov.replaceChildren(...(n > 1 ? [panel(true)] : []), panel(false)); }
+    draw();
     stage.appendChild(ov);
+    // Spielt nur der Computer, geht es von allein weiter
+    if (!last && players.every((p) => p.cpu)) setTimeout(() => { if (ov.isConnected) nextRound(0); }, 2500);
   }
 
-  function confirmExit(stage) {
+  function confirmExit(stage, game, players, rounds) {
     if (stage.querySelector('.overlay.confirm')) return;
     const keep = el('button.btn.primary', { text: 'Weiterspielen' });
+    const again = el('button.btn', { text: 'Neu anfangen', 'data-action': 'restart' });
     const leave = el('button.btn', { text: 'Zum Menü', 'data-action': 'leave' });
-    const ov = el('div.overlay.confirm', el('div.result-panel', el('div.result-title', { text: 'Spiel beenden?' }), el('div.result-actions', keep, leave)));
+    const ov = el('div.overlay.confirm', el('div.result-panel', el('div.result-title', { text: 'Spiel beenden?' }), el('div.result-actions', keep, again, leave)));
     keep.addEventListener('click', () => ov.remove());
+    again.addEventListener('click', () => startGame(game, players, null, rounds));
     leave.addEventListener('click', () => showMenu());
     stage.appendChild(ov);
   }
 
-  window.Table = { register, boot, games, COLORS, showMenu, start: startGame };
+  window.Table = { register, boot, games, COLORS, showMenu, start: startGame, current: () => current };
 })();

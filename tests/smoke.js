@@ -479,11 +479,12 @@ const WINDOWS = +process.env.WINDOWS || 8;
     const kit = {
       page, W,
       activeSeat: () => page.$eval('.bar.active', (x) => x.dataset.seat),
-      async setup(id, count, cpuSeats) {
+      async setup(id, count, cpuSeats, rounds) {
         await page.goto(URL + '#' + id);
         await page.reload();
         await page.click('.count-btn[data-count="' + count + '"]');
         for (const s of cpuSeats || []) await page.click('.seat-chip[data-seat="' + s + '"]');
+        await page.click('.round-btn[data-rounds="' + (rounds || 1) + '"]');
         await page.click('[data-action="start"]');
         await W(400);
       },
