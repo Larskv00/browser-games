@@ -259,5 +259,5 @@
     missing.clear(); run();
     if (missing.size) { const token = (canvas._token = {}); Promise.all([...missing].map((i) => i.decode().catch(() => {}))).then(() => { if (canvas._token === token) run(); }); }
   }
-  window.Scenes = { paint, list: S, sym, ballS, disc, compass, deer };
+  window.Scenes = { paint, yarn, list: S, sym, ballS, disc, compass, deer };
 })();

@@ -55,6 +55,7 @@
   const games = [];
   let root = null;
   let current = null;
+  let leaveScreen = null; // räumt Menü oder Spielerwahl auf
   const setupMemory = {}; // letzte Auswahl pro Spiel
 
   function register(game) { games.push(game); }
@@ -67,41 +68,13 @@
     if (g) showSetup(g); else showMenu();
   }
 
-  /* ------------------------------------------------------------------ Menü */
+  /* ------------------------------------------------------ Menü und Spielerwahl */
 
   function showMenu() {
     stopCurrent();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     root.innerHTML = '';
-    const soundBtn = el('button.icon-btn', { title: 'Ton an/aus' });
-    const updSound = () => { soundBtn.textContent = U.isMuted() ? '🔇' : '🔊'; };
-    updSound();
-    soundBtn.addEventListener('click', () => { U.setMuted(!U.isMuted()); updSound(); U.sound('tap'); });
-
-    const fsBtn = el('button.icon-btn', { title: 'Vollbild', text: '⛶' });
-    fsBtn.addEventListener('click', toggleFullscreen);
-
-    const grid = el('div.menu-grid');
-    games.forEach((g) => {
-      const tile = el('button.tile', { 'data-game': g.id, style: { '--accent': g.accent || '#7c5cff' } },
-        el('div.tile-icon', { html: g.icon }),
-        el('div.tile-name', { text: g.name }),
-        el('div.tile-meta', { text: playerRange(g) + ' · ' + g.category }));
-      tile.addEventListener('click', () => { U.sound('tap'); showSetup(g); });
-      grid.appendChild(tile);
-    });
-
-    root.appendChild(el('div.menu',
-      el('header.menu-head',
-        el('div.logo', el('span.logo-dot'), el('span', { text: 'Spieletisch' })),
-        el('div.menu-actions', soundBtn, fsBtn)),
-      el('p.menu-sub', { text: games.length + ' Spiele · bis zu 4 Spieler an einem Bildschirm' }),
-      grid));
-  }
-
-  function playerRange(g) {
-    const txt = g.minPlayers === g.maxPlayers ? g.minPlayers + ' Spieler' : g.minPlayers + '–' + g.maxPlayers + ' Spieler';
-    return g.cpu ? txt + ' 🤖' : txt;
+    leaveScreen = Menu.menu(root, games, showSetup, toggleFullscreen);
   }
 
   function toggleFullscreen() {
@@ -114,8 +87,6 @@
     }
   }
 
-  /* ------------------------------------------------------------ Spielerwahl */
-
   function showSetup(game) {
     stopCurrent();
     history.replaceState(null, '', '#' + game.id);
@@ -125,54 +96,8 @@
       cpu: [false, false, false, false],
     };
     setupMemory[game.id] = mem;
-
-    const countRow = el('div.count-row');
-    const seatRow = el('div.seat-row');
-    const startBtn = el('button.btn.primary.big', { text: 'Los geht’s', 'data-action': 'start' });
-
-    function render() {
-      countRow.innerHTML = '';
-      seatRow.innerHTML = '';
-      for (let n = game.minPlayers; n <= game.maxPlayers; n++) {
-        const b = el('button.count-btn' + (mem.count === n ? '.on' : ''), { text: String(n), 'data-count': n });
-        b.addEventListener('click', () => { mem.count = n; U.sound('tap'); render(); });
-        countRow.appendChild(b);
-      }
-      for (let i = 0; i < mem.count; i++) {
-        const c = COLORS[i];
-        const seat = el('button.seat-chip' + (mem.cpu[i] ? '.cpu' : ''), { style: { '--pc': c.color }, 'data-seat': i },
-          el('span.seat-dot'),
-          el('span', { text: c.name }),
-          game.cpu ? el('span.seat-kind', { text: mem.cpu[i] ? '🤖 Computer' : '🙂 Mensch' }) : null);
-        if (game.cpu) seat.addEventListener('click', () => { mem.cpu[i] = !mem.cpu[i]; U.sound('tap'); render(); });
-        seatRow.appendChild(seat);
-      }
-    }
-    render();
-
-    startBtn.addEventListener('click', () => {
-      U.sound('tap');
-      const players = [];
-      for (let i = 0; i < mem.count; i++) {
-        players.push({ index: i, name: COLORS[i].name, color: COLORS[i].color, dark: COLORS[i].dark, cpu: !!(game.cpu && mem.cpu[i]) });
-      }
-      startGame(game, players);
-    });
-
-    const back = el('button.btn', { text: '← Zurück' });
-    back.addEventListener('click', () => { U.sound('tap'); showMenu(); });
-
-    root.appendChild(el('div.setup', { style: { '--accent': game.accent || '#7c5cff' } },
-      el('div.setup-card',
-        el('div.setup-icon', { html: game.icon }),
-        el('h1', { text: game.name }),
-        el('p.setup-desc', { text: game.description }),
-        el('ul.rules', game.rules.map((r) => el('li', { text: r }))),
-        el('h2', { text: 'Wie viele spielen mit?' }),
-        countRow,
-        game.cpu ? el('p.hint', { text: 'Tippe auf einen Spieler, um ihn zum Computer zu machen.' }) : null,
-        seatRow,
-        el('div.setup-actions', back, startBtn))));
+    leaveScreen = Menu.setup(root, game, mem, COLORS, () => startGame(game, COLORS.slice(0, mem.count).map((c, i) => (
+      { index: i, name: c.name, color: c.color, dark: c.dark, cpu: !!(game.cpu && mem.cpu[i]) }))), showMenu);
   }
 
   /* ------------------------------------------------------------- Spielstart */
@@ -305,6 +230,7 @@
   }
 
   function stopCurrent() {
+    if (leaveScreen) { leaveScreen(); leaveScreen = null; }
     if (current) { current.destroy(); current = null; }
   }
 
@@ -322,7 +248,7 @@
       const statusEl = el('div.bar-status');
       const controls = el('div.bar-controls');
       const inner = el('div.bar-inner',
-        el('div.bar-name', el('span.seat-dot'), el('span', { text: p.name + (p.cpu ? ' 🤖' : '') })),
+        el('div.bar-name', el('span.seat-dot'), el('span', { rich: p.name + (p.cpu ? ' 🤖' : '') })),
         statusEl, controls, scoreEl);
       const rootEl = el('div.bar.side-' + side, { style: { '--pc': p.color, '--pcd': p.dark }, 'data-seat': i }, inner);
       stage.appendChild(rootEl);
@@ -386,7 +312,7 @@
       const scoreEl = el('div.zone-score', { text: '' });
       const statusEl = el('div.zone-status');
       const body = el('div.zone-body');
-      const head = el('div.zone-head', el('div.bar-name', el('span.seat-dot'), el('span', { text: p.name + (p.cpu ? ' 🤖' : '') })), statusEl, scoreEl);
+      const head = el('div.zone-head', el('div.bar-name', el('span.seat-dot'), el('span', { rich: p.name + (p.cpu ? ' 🤖' : '') })), statusEl, scoreEl);
       const inner = el('div.zone-inner', body, head);
       const rootEl = el('div.zone', { style: { '--pc': p.color, '--pcd': p.dark }, 'data-seat': i }, inner);
       stage.appendChild(rootEl);
@@ -465,7 +391,7 @@
         el('div.result-title', { text: title }),
         result.note ? el('div.result-note', { text: result.note }) : null,
         players.length > 1 || result.scores ? el('ol.result-list', order.map((i) => el('li' + (winners.includes(i) ? '.win' : ''), { style: { '--pc': players[i].color } },
-          el('span.seat-dot'), el('span.rn', { text: players[i].name + (players[i].cpu ? ' 🤖' : '') }),
+          el('span.seat-dot'), el('span.rn', { rich: players[i].name + (players[i].cpu ? ' 🤖' : '') }),
           result.scores ? el('span.rs', { text: scores[i] + (result.unit ? ' ' + result.unit : '') }) : null))) : null,
         el('div.result-actions', again, change, menu));
     }
@@ -485,5 +411,5 @@
     stage.appendChild(ov);
   }
 
-  window.Table = { register, boot, games, COLORS, showMenu };
+  window.Table = { register, boot, games, COLORS, showMenu, start: startGame };
 })();

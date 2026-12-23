@@ -64,7 +64,7 @@
     gipfelsturm: { skin: 'purple', logo: ['Gipfel\nsturm', { font: 'bangers', colors: ['#ff4f8a', '#ffd23c', '#5cd06a', '#4aa8ff', '#ff8a2a'], edge: '#1c0538' }], cats: ['Würfel'] },
     kippwuerfel: { tex: ['rock', 'rockblack'], skin: 'stone', logo: ['Kipp\nwürfel', { font: 'black', fill: ['#ff8a7a', '#c81c2c'], edge: '#1e0830' }], cats: ['Würfel', 'Strategie'] },
 
-    verdoppler: { tex: ['sandstone'], skin: 'beige', frame: ['#bba08a', '#8a7668', 14], logo: ['2048', { font: 'lilita', fill: ['#fff2a0', '#f0b81c'], edge: '#7a4a14' }], cats: ['Match3', 'Top20'] },
+    verdoppler: { tex: ['sandstone'], skin: 'beige', frame: ['#bba08a', '#8a7668', 14], logo: ['Verdoppler', { font: 'lilita', fill: ['#fff2a0', '#f0b81c'], edge: '#7a4a14' }], cats: ['Match3', 'Top20'] },
     wuerfelfusion: { skin: 'purple', frame: ['#f0e4ff', 'rgba(30,4,56,.88)', 16], logo: ['Würfel\nfusion', { font: 'orbitron', fill: ['#7af0ff', '#ff6ad0'], edge: '#1c0538' }], cats: ['Würfel', 'Match3'] },
     schiebebild: { skin: 'candy', frame: ['#ffffff', 'rgba(190,80,150,.55)', 16], logo: ['Schiebe\nbild', { font: 'lilita', fill: ['#ffffff', '#ffc4e4'], edge: '#c01c6a', rim: '#ff5aa8' }], cats: ['Match3'] },
     blockraster: { skin: 'blue', frame: ['#3a6ae0', 'rgba(2,8,36,.85)', 10], logo: ['Block\nraster', { font: 'orbitron', fill: ['#c8ecff', '#3a9aff'], edge: '#041040' }], cats: ['Match3'] },
@@ -120,7 +120,7 @@
     billard: { skin: 'wooddark', logo: ['Billard', { font: 'rye', fill: ['#ffffff', '#c8e8d0', '#4aae6a'], edge: '#04190c' }], cats: ['Action', 'Klassiker'] },
     kanonenboote: { skin: 'navy', logo: ['Kanonen\nboote', { font: 'black', fill: ['#ffffff', '#a8d0f0'], edge: '#04224a' }], cats: ['Action'] },
     bollwerk: { skin: 'steel', logo: ['Bollwerk', { font: 'black', fill: ['#ffe9b0', '#c0702a'], edge: '#1c0a04' }], cats: ['Strategie', 'Action'] },
-    rennen: { tex: ['asphalt', 'metaldark'], skin: 'steel', logo: ['5. Gang\nRennen', { font: 'black', fill: ['#ffe23c', '#ff5a14'], edge: '#1c0a04' }], cats: ['Action', 'Top20'] },
+    rennen: { tex: ['asphalt', 'metaldark'], skin: 'steel', logo: ['Küsten\nrennen', { font: 'black', fill: ['#ffe23c', '#ff5a14'], edge: '#1c0a04' }], cats: ['Action', 'Top20'] },
   };
   const DEF = { skin: 'blue', cats: [] };
 
