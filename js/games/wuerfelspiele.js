@@ -75,7 +75,7 @@
 
       function render(st, fresh) {
         st.diceRow.replaceChildren(...dice.map((v, d) => { const n = D.dieEl(v, { rolling: fresh }); if (st.used[d] && v) n.classList.add('spent'); return n; }));
-        st.tiles.replaceChildren(...values.map((v, i) => el('div.wf-tile' + (st.flipped[i] ? '.done' : '') + (v === 0 ? '.star' : ''), { 'data-t': i, text: st.flipped[i] ? '✓' : v === 0 ? '★' : String(v) })));
+        st.tiles.replaceChildren(...values.map((v, i) => el('div.wf-tile' + (st.flipped[i] ? '.done' : '') + (v === 0 ? '.star' : ''), { 'data-t': i, rich: st.flipped[i] ? '✔' : v === 0 ? '⭐' : String(v) })));
         ctx.setScore(st.pi, st.flipped.filter(Boolean).length);
       }
 

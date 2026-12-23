@@ -6,10 +6,59 @@
   const W = 160, H = 100, TW = 13, LAPS = 3;
 
   const TRACKS = [
-    { name: 'Küstenstraße', grass: '#2f7a4a', sand: '#d9c08a', pts: [[22, 50], [28, 22], [62, 14], [100, 22], [136, 16], [148, 46], [132, 80], [96, 84], [70, 70], [40, 86]] },
-    { name: 'Wüstenpass', grass: '#c9a05a', sand: '#e7cf9a', pts: [[18, 28], [50, 12], [84, 26], [120, 12], [146, 30], [140, 58], [114, 62], [140, 86], [74, 88], [58, 62], [24, 80]] },
-    { name: 'Stadtkurs', grass: '#4b5566', sand: '#8a94a6', pts: [[16, 16], [80, 14], [144, 16], [146, 46], [100, 48], [98, 84], [52, 86], [16, 84], [14, 50]] },
+    { name: 'Küstenstraße', ground: 'grass', verge: 'sand', tint: 'rgba(0,0,0,0)', pts: [[22, 50], [28, 22], [62, 14], [100, 22], [136, 16], [148, 46], [132, 80], [96, 84], [70, 70], [40, 86]] },
+    { name: 'Wüstenpass', ground: 'sand', verge: 'dirt', tint: 'rgba(200,90,10,.24)', pts: [[18, 28], [50, 12], [84, 26], [120, 12], [146, 30], [140, 58], [114, 62], [140, 86], [74, 88], [58, 62], [24, 80]] },
+    { name: 'Stadtkurs', ground: 'paving', verge: 'blocksgray', tint: 'rgba(10,20,50,.3)', pts: [[16, 16], [80, 14], [144, 16], [146, 46], [100, 48], [98, 84], [52, 86], [16, 84], [14, 50]] },
   ];
+
+  /** Haus von oben: zwei Dachhälften mit First und Schatten. */
+  function house(g, x, y, w, h, c) {
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x - w / 2 + 1.2, y - h / 2 + 1.6, w, h);
+    g.fillStyle = Art.lighter(c, 0.2); g.fillRect(x - w / 2, y - h / 2, w, h / 2); g.fillStyle = Art.darker(c, 0.25); g.fillRect(x - w / 2, y, w, h / 2);
+    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 0.25; for (let k = 1; k < w; k += 1.1) { g.beginPath(); g.moveTo(x - w / 2 + k, y - h / 2); g.lineTo(x - w / 2 + k, y + h / 2); g.stroke(); }
+    g.strokeStyle = Art.darker(c, 0.6); g.lineWidth = 0.35; g.strokeRect(x - w / 2, y - h / 2, w, h); g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.stroke();
+    g.fillStyle = '#8a8f98'; g.fillRect(x + w * 0.2, y - h * 0.34, 1.5, 1.5); g.strokeRect(x + w * 0.2, y - h * 0.34, 1.5, 1.5);
+  }
+
+  /** Strecke mit Umgebung malen. v ist der sichtbare Ausschnitt in Welteinheiten. */
+  function paintTrack(g, t, line, v) {
+    const vw = v.x1 - v.x0, vh = v.y1 - v.y0, r = U.rng(77 + t.name.length);
+    Paint.tex(g, t.ground, v.x0, v.y0, vw, vh, 46);
+    g.fillStyle = t.tint; g.fillRect(v.x0, v.y0, vw, vh);
+    const path = () => { g.beginPath(); line.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
+    g.lineJoin = 'round';
+    const texStroke = (name, w, tile) => { path(); g.strokeStyle = Art.pattern(g, name, tile / Art.tex(name).width); g.lineWidth = w; g.stroke(); };
+    path(); g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = TW + 7.5; g.stroke();
+    texStroke(t.verge, TW + 6, 30);
+    // Randsteine, Asphalt, weiße Kanten
+    path(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = TW + 2.6; g.stroke();
+    path(); g.strokeStyle = '#d81f26'; g.lineWidth = TW + 1.9; g.setLineDash([2.4, 2.4]); g.stroke();
+    path(); g.strokeStyle = '#f6f6f2'; g.lineDashOffset = 2.4; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    path(); g.strokeStyle = '#f6f6f2'; g.lineWidth = TW - 0.6; g.stroke();
+    path(); g.strokeStyle = '#3a3d44'; g.lineWidth = TW - 1.5; g.stroke();
+    g.globalAlpha = 0.85; texStroke('asphalt', TW - 1.5, 26); g.globalAlpha = 1;
+    path(); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 3.4; g.stroke();
+    path(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.45; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
+    // Ziellinie und Startplätze
+    const p0 = line[0], p1 = line[1], a = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]), hw = (TW - 1.5) / 2;
+    g.save(); g.translate(p0[0], p0[1]); g.rotate(a);
+    for (let k = 0; k < 8; k++) for (let j = 0; j < 3; j++) { g.fillStyle = (k + j) % 2 ? '#14151a' : '#fff'; g.fillRect(j * 1.4 - 1.4, -hw + k * hw / 4, 1.42, hw / 4 + 0.02); }
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 0.35;
+    for (let k = 0; k < 4; k++) { const x = -4 - Math.floor(k / 2) * 6, y = (k % 2 ? 1 : -1) * 3; g.beginPath(); g.moveTo(x - 1.5, y - 1.9); g.lineTo(x + 3.2, y - 1.9); g.lineTo(x + 3.2, y + 1.9); g.lineTo(x - 1.5, y + 1.9); g.stroke(); }
+    g.restore();
+    // Umgebung mit Abstand zur Straße
+    const put = [];
+    const far = (x, y, d) => line.every((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 > d * d) && put.every(([px, py, pd]) => Math.hypot(px - x, py - y) > (pd + d) * 0.52);
+    for (let k = 0; k < 900 && put.length < 46; k++) {
+      const x = v.x0 + r() * vw, y = v.y0 + r() * vh, big = r();
+      const d = TW / 2 + 4 + big * 5;
+      if (!far(x, y, d)) continue;
+      put.push([x, y, big * 7 + 3]);
+      if (t.ground === 'grass') { if (big > 0.45) Deco.palmTop(g, x, y, 3.4 + big * 3.4, r); else if (big > 0.2) Deco.treeTop(g, x, y, 3 + big * 5, r, '#3f9a2c'); else Deco.flower(g, x, y, 0.9, ['#fff', '#ffd84a', '#ff7ab0'][r.int(3)]); }
+      else if (t.ground === 'sand') { if (big > 0.5) Deco.rockPile(g, x, y, 3 + big * 2.6, r, 'rockred'); else if (!Paint.sym(g, 'kaktus', x, y, 5 + big * 6)) continue; }
+      else if (big > 0.4) house(g, x, y, 7 + big * 5, 6 + r() * 3, ['#b8452f', '#7a5a48', '#4a6a8a', '#8a8f98'][r.int(4)]); else Deco.treeTop(g, x, y, 2.6 + big * 4, r, '#4c9a34');
+    }
+  }
 
   /** Catmull-Rom-Spline durch die Punkte, gleichmäßig abgetastet. */
   function centerline(pts) {
@@ -68,21 +117,20 @@
       // Streckenwahl
       const pick = el('div.rn-pick', el('div.rn-title', { text: 'Strecke wählen' }),
         el('div.rn-cards', ...TRACKS.map((t, i) => {
-          const b = el('button.rn-card', { 'data-track': i }, previewSvg(t), el('div', { text: t.name }));
+          const b = el('button.rn-card', { 'data-track': i }, preview(t), el('div', { text: t.name }));
           ctx.tap(b, () => choose(i));
           return b;
         })));
       ctx.center.appendChild(pick);
       if (cars.every((c) => c.cpu)) ctx.after(800, () => choose(Math.floor(ctx.rng() * 3)));
 
-      function previewSvg(t) {
-        const pts = centerline(t.pts);
-        const d = 'M' + pts.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z';
-        const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        sv.setAttribute('viewBox', '0 0 160 100');
-        sv.innerHTML = '<rect width="160" height="100" rx="8" fill="' + t.grass + '"/><path d="' + d + '" fill="none" stroke="#444" stroke-width="' + TW + '" stroke-linejoin="round"/>' +
-          '<path d="' + d + '" fill="none" stroke="#fff6" stroke-width="1" stroke-dasharray="3 3"/>';
-        return sv;
+      function preview(t) {
+        const c = el('canvas.rn-map'), k = 3;
+        c.width = W * k; c.height = H * k;
+        const paint = () => { const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); paintTrack(g, t, centerline(t.pts), { x0: 0, y0: 0, x1: W, y1: H }); };
+        const cactus = Sym.img('kaktus');
+        paint(); if (!cactus.complete) cactus.addEventListener('load', paint);
+        return c;
       }
 
       function choose(i) {
@@ -102,31 +150,9 @@
         });
         phase = 'count'; count = 3;
         ctx.players.forEach((_, k) => { ctx.setScore(k, '0/' + LAPS); ctx.setStatus(k, track.name); });
-        drawBg();
       }
 
-      // Hintergrund einmal vorzeichnen
-      const bg = document.createElement('canvas');
-      bg.width = W * 8; bg.height = H * 8;
-      function drawBg() {
-        const g = bg.getContext('2d');
-        g.setTransform(8, 0, 0, 8, 0, 0);
-        g.fillStyle = track.grass; g.fillRect(0, 0, W, H);
-        g.fillStyle = '#0000000d';
-        for (let i = 0; i < 70; i++) { g.beginPath(); g.arc((i * 37.3) % W, (i * 61.7) % H, 1 + (i % 4), 0, Math.PI * 2); g.fill(); }
-        const path = () => { g.beginPath(); line.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
-        g.lineJoin = 'round';
-        path(); g.strokeStyle = track.sand; g.lineWidth = TW + 4; g.stroke();
-        path(); g.strokeStyle = '#d33'; g.lineWidth = TW + 1.4; g.setLineDash([2, 2]); g.stroke();
-        path(); g.strokeStyle = '#fff'; g.lineDashOffset = 2; g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
-        path(); g.strokeStyle = '#4a4d55'; g.lineWidth = TW; g.stroke();
-        path(); g.strokeStyle = '#ffffff55'; g.lineWidth = 0.4; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
-        // Ziellinie
-        const p0 = line[0], p1 = line[1], a = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
-        g.save(); g.translate(p0[0], p0[1]); g.rotate(a);
-        for (let k = 0; k < 6; k++) for (let j = 0; j < 2; j++) { g.fillStyle = (k + j) % 2 ? '#111' : '#fff'; g.fillRect(j * 1.1 - 1.1, -TW / 2 + k * TW / 6, 1.1, TW / 6); }
-        g.restore();
-      }
+      const bg = Paint.layer(ar, (g, v) => { if (track) paintTrack(g, track, line, v); });
 
       function nearest(c) {
         let best = c.idx, bd = 1e9;
@@ -193,24 +219,19 @@
       function draw() {
         const g = ar.g;
         ar.begin();
-        if (!track) { g.fillStyle = '#10162a'; g.fillRect(0, 0, W, H); return; }
-        g.drawImage(bg, 0, 0, W, H);
+        if (!track) return;
+        bg();
         cars.forEach((c) => {
-          g.save(); g.translate(c.x, c.y); g.rotate(c.a);
-          g.fillStyle = '#0006'; g.fillRect(-2.2, -1.1, 4.8, 2.6);
-          g.fillStyle = c.color; g.beginPath(); g.roundRect(-2.4, -1.3, 4.8, 2.6, 0.7); g.fill();
-          g.fillStyle = '#10162acc'; g.fillRect(0.2, -1, 1.2, 2);
-          g.fillStyle = '#fff'; g.fillRect(2, -1.1, 0.4, 0.5); g.fillRect(2, 0.6, 0.4, 0.5);
-          g.restore();
+          const dust = c.v > 8 && nearest(c)[1] > TW / 2;
+          if (dust) { g.fillStyle = 'rgba(200,170,120,.35)'; for (let k = 0; k < 4; k++) { Paint.circle(g, c.x - Math.cos(c.a) * (2.5 + k) + (Math.random() - 0.5) * 2, c.y - Math.sin(c.a) * (2.5 + k) + (Math.random() - 0.5) * 2, 0.8 + k * 0.3); g.fill(); } }
+          Paint.car(g, c.x, c.y, 6.4, c.color, c.a);
         });
-        g.textAlign = 'center'; g.textBaseline = 'middle';
         if (phase === 'count') {
-          g.fillStyle = '#000a'; g.beginPath(); g.arc(W / 2, H / 2, 12, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#fff'; g.font = '900 14px system-ui, sans-serif';
-          g.fillText(String(Math.ceil(count)), W / 2, H / 2 + 1);
-        }
-        g.fillStyle = '#fffd'; g.font = '700 3.6px system-ui, sans-serif';
-        g.fillText(time.toFixed(1) + ' s', W / 2, 3.5);
+          // Startampel
+          g.fillStyle = '#14161c'; g.strokeStyle = '#aab2bc'; g.lineWidth = 0.6; g.beginPath(); g.roundRect(W / 2 - 17, H / 2 - 6.5, 34, 13, 3); g.fill(); g.stroke();
+          for (let k = 0; k < 3; k++) Paint.ball(g, W / 2 + (k - 1) * 10.5, H / 2, 4.4, 3 - Math.ceil(count) >= k ? '#ff2a1c' : '#3a1210');
+        } else if (phase === 'race' && time < 0.9) Paint.text(g, 'Los!', W / 2, H / 2, 20, { fill: '#7aff5a', edge: '#0c3a0c' });
+        Paint.text(g, time.toFixed(1) + ' s', W / 2, 4.2, 5);
       }
 
       function end() {

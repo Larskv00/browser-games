@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const { el } = U;
+  const { V } = Arena;
   const W = 160, H = 100;
   const BASES = { bottom: [80, 89], top: [80, 11], left: [13, 50], right: [147, 50] };
   const SIDES = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'top'], 4: ['bottom', 'left', 'top', 'right'] };
@@ -42,7 +43,7 @@
         const base = { kind: 'base', owner: pi, x, y, hp: 600, max: 600, r: 5 };
         const s = { pi, base, gold: 70, lvl: 1, target: (pi + 1) % n, cpu: p.cpu, color: p.color, alive: true, bossDmg: 0, cpuT: 1 + pi * 0.3, btn: {} };
         const mk = (key, text, fn) => {
-          const b = el('button.bw-btn', { html: text });
+          const b = el('button.bw-btn', { html: Sym.rich(text).replace(/&lt;(\/?small)>/g, '<$1>') });
           ctx.bars[pi].controls.appendChild(b);
           if (!p.cpu) ctx.tap(b, fn); else b.disabled = true;
           s.btn[key] = b;
@@ -105,7 +106,7 @@
           s.btn.schuetze.disabled = s.gold < 40;
           s.btn.turm.disabled = s.gold < 60 || towers.filter((t) => t.owner === s.pi).length >= 4;
           s.btn.lvl.disabled = s.lvl >= 3 || s.gold < 80 * s.lvl;
-          s.btn.lvl.innerHTML = s.lvl >= 3 ? '⬆️<small>max</small>' : '⬆️<small>' + 80 * s.lvl + '</small>';
+          s.btn.lvl.querySelector('small').textContent = s.lvl >= 3 ? 'max' : 80 * s.lvl;
           s.btn.ziel.style.setProperty('--tc', ctx.players[s.target].color);
         });
       }
@@ -212,51 +213,74 @@
       }
 
       function bar(g, x, y, w, frac, col) {
-        g.fillStyle = '#0008'; g.fillRect(x - w / 2, y, w, 0.9);
-        g.fillStyle = col; g.fillRect(x - w / 2, y, w * Math.max(0, frac), 0.9);
+        g.fillStyle = '#0b0d12'; g.beginPath(); g.roundRect(x - w / 2 - 0.25, y - 0.25, w + 0.5, 1.5, 0.6); g.fill();
+        if (frac <= 0) return;
+        g.fillStyle = Paint.lin(g, 0, y, 0, y + 1, [Art.lighter(col, 0.5), col]); g.beginPath(); g.roundRect(x - w / 2, y, w * Math.min(1, frac), 1, 0.4); g.fill();
       }
+
+      // Schlucht mit Schienenwegen zu jeder Burg
+      const bg = Paint.layer(ar, (g, v) => {
+        const r = U.rng(ctx.seed + 9), vw = v.x1 - v.x0, vh = v.y1 - v.y0;
+        Paint.tex(g, 'dirt', v.x0, v.y0, vw, vh, 50);
+        g.fillStyle = Paint.rad(g, W / 2, H / 2, 10, W / 2, H / 2, 95, [[0, 'rgba(255,190,110,.28)'], [0.6, 'rgba(90,40,10,.12)'], [1, 'rgba(30,10,0,.6)']]); g.fillRect(v.x0, v.y0, vw, vh);
+        const ends = pl.map((s) => [s.base.x, s.base.y]);
+        ends.forEach(([x, y]) => {
+          const a = Math.atan2(y - H / 2, x - W / 2), l = Math.hypot(x - W / 2, y - H / 2);
+          g.save(); g.translate(W / 2, H / 2); g.rotate(a);
+          g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, -4.6, l, 9.2); Paint.tex(g, 'pebbles', 0, -4, l, 8, 22);
+          for (let k = 1.5; k < l; k += 2.6) { g.fillStyle = '#2e1a0c'; g.fillRect(k, -2.7, 1.1, 5.6); g.fillStyle = '#7a4c24'; g.fillRect(k, -2.8, 1.1, 5.2); }
+          [-1.7, 1.7].forEach((q) => { g.fillStyle = '#2a2e34'; g.fillRect(0, q - 0.35, l, 0.8); g.fillStyle = '#d4dbe2'; g.fillRect(0, q - 0.35, l, 0.3); });
+          g.restore();
+        });
+        // Drehscheibe in der Mitte
+        g.fillStyle = 'rgba(0,0,0,.35)'; Paint.circle(g, W / 2 + 0.6, H / 2 + 0.9, 9.6); g.fill();
+        g.save(); Paint.circle(g, W / 2, H / 2, 9); g.clip(); Paint.tex(g, 'metaldark', W / 2 - 9, H / 2 - 9, 18, 18, 20); g.restore();
+        g.strokeStyle = '#c9982f'; g.lineWidth = 0.8; Paint.circle(g, W / 2, H / 2, 9); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 0.3; Paint.circle(g, W / 2, H / 2, 6.6); g.stroke();
+        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; Paint.ball(g, W / 2 + Math.cos(a) * 7.8, H / 2 + Math.sin(a) * 7.8, 0.5, '#a8b2bc'); }
+        // Felsen und Bäume abseits der Wege
+        const road = (x, y) => ends.some(([ex, ey]) => { const dx = ex - W / 2, dy = ey - H / 2, L2 = dx * dx + dy * dy, t = V.clamp(((x - W / 2) * dx + (y - H / 2) * dy) / L2, 0, 1); return Math.hypot(x - W / 2 - dx * t, y - H / 2 - dy * t) < 13; });
+        const put = [];
+        for (let k = 0; k < 500 && put.length < 34; k++) {
+          const x = v.x0 + r() * vw, y = v.y0 + r() * vh, s = 2 + r() * 4.5;
+          if (road(x, y) || ends.some(([ex, ey]) => Math.hypot(ex - x, ey - y) < 20 + s) || put.some(([a, b, c]) => Math.hypot(a - x, b - y) < (c + s) * 1.25)) continue;
+          put.push([x, y, s]);
+          if (r() < 0.62) Deco.rockPile(g, x, y, s, r, 'rockred'); else Deco.treeTop(g, x, y, s * 0.8, r, '#6f8f2c');
+        }
+        ends.forEach(([x, y], i) => { g.fillStyle = Paint.rad(g, x, y, 3, x, y, 15, [[0, Paint.alpha(pl[i].color, 0.6)], [1, Paint.alpha(pl[i].color, 0)]]); Paint.circle(g, x, y, 15); g.fill(); });
+      });
 
       function draw() {
         const g = ar.g;
         ar.begin();
-        g.fillStyle = '#3c5a2a'; g.fillRect(0, 0, W, H);
-        g.fillStyle = '#4a6b34';
-        for (let i = 0; i < 40; i++) { const x = (i * 37) % W, y = (i * 53) % H; g.beginPath(); g.arc(x, y, 3 + (i % 3), 0, Math.PI * 2); g.fill(); }
-        g.strokeStyle = '#a88d5a55'; g.lineWidth = 5;
-        pl.forEach((s) => { g.beginPath(); g.moveTo(s.base.x, s.base.y); g.lineTo(W / 2, H / 2); g.stroke(); });
+        bg();
         pl.forEach((s) => {
           const b = s.base;
-          g.globalAlpha = s.alive ? 1 : 0.35;
-          g.fillStyle = '#c9a86a'; g.fillRect(b.x - 5, b.y - 4, 10, 8);
-          g.fillStyle = s.color; g.fillRect(b.x - 5, b.y - 5.5, 2.2, 2); g.fillRect(b.x - 1.1, b.y - 5.5, 2.2, 2); g.fillRect(b.x + 2.8, b.y - 5.5, 2.2, 2);
-          g.fillStyle = '#2b3a1f'; g.fillRect(b.x - 1.4, b.y, 2.8, 4);
-          g.globalAlpha = 1;
-          if (s.alive) bar(g, b.x, b.y + 5, 12, b.hp / b.max, s.color);
+          Paint.castle(g, b.x, b.y - 0.5, 7.4, s.color, !s.alive);
+          if (s.alive) bar(g, b.x, b.y + 7.6, 13, b.hp / b.max, s.color);
         });
         towers.forEach((t) => {
           if (t.hp <= 0) return;
-          g.fillStyle = '#8d8d8d'; g.fillRect(t.x - 1.6, t.y - 2.6, 3.2, 5.2);
-          g.fillStyle = pl[t.owner].color; g.fillRect(t.x - 1.9, t.y - 3.4, 3.8, 1.2);
-          bar(g, t.x, t.y + 3, 4, t.hp / t.max, pl[t.owner].color);
+          Paint.tower(g, t.x, t.y, 3.4, pl[t.owner].color);
+          bar(g, t.x, t.y + 3.8, 4.6, t.hp / t.max, pl[t.owner].color);
         });
-        units.forEach((u) => {
-          g.fillStyle = pl[u.owner].color;
-          if (u.type === 'krieger') { g.beginPath(); g.arc(u.x, u.y, u.r, 0, Math.PI * 2); g.fill(); }
-          else { g.beginPath(); g.moveTo(u.x, u.y - 1.7); g.lineTo(u.x + 1.5, u.y + 1.2); g.lineTo(u.x - 1.5, u.y + 1.2); g.closePath(); g.fill(); }
-          g.strokeStyle = '#0008'; g.lineWidth = 0.3; g.stroke();
-          if (u.hp < u.max) bar(g, u.x, u.y + 2, 3, u.hp / u.max, '#fff');
+        units.slice().sort((a, b) => a.y - b.y).forEach((u) => {
+          const bob = Math.abs(Math.sin(performance.now() / 130 + u.x * 2)) * 0.35;
+          Paint.soldier(g, u.x, u.y - bob, u.r * 1.45, pl[u.owner].color, u.type !== 'krieger');
+          if (u.hp < u.max) bar(g, u.x, u.y + 2.6, 3.4, u.hp / u.max, '#4ae04a');
         });
-        g.lineWidth = 0.4;
-        shots.forEach((s) => { g.strokeStyle = s.c; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.tx, s.ty); g.stroke(); });
-        if (boss) {
-          g.fillStyle = '#5b1d6e'; g.beginPath(); g.arc(boss.x, boss.y, boss.r, 0, Math.PI * 2); g.fill();
-          g.font = '7px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText('👹', boss.x, boss.y + 0.4);
-          bar(g, boss.x, boss.y + boss.r + 1, 16, boss.hp / boss.max, '#c86bff');
+        shots.forEach((s) => {
+          const q = 1 - s.t / 0.25, x = s.x + (s.tx - s.x) * q, y = s.y + (s.ty - s.y) * q, a = Math.atan2(s.ty - s.y, s.tx - s.x);
+          g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = '#3a2208'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(-1.8, 0); g.lineTo(1.2, 0); g.stroke();
+          g.fillStyle = '#e8eef4'; g.beginPath(); g.moveTo(2, 0); g.lineTo(1, -0.55); g.lineTo(1, 0.55); g.fill(); g.fillStyle = s.c; g.fillRect(-2, -0.45, 0.9, 0.9); g.restore();
+        });
+        if (boss && !boss.dead) {
+          g.fillStyle = Paint.rad(g, boss.x, boss.y, 2, boss.x, boss.y, 11, [[0, 'rgba(190,40,255,.75)'], [1, 'rgba(190,40,255,0)']]); Paint.circle(g, boss.x, boss.y, 11); g.fill();
+          Paint.sym(g, 'boss', boss.x, boss.y, 12 + Math.sin(performance.now() / 160) * 0.6);
+          bar(g, boss.x, boss.y + 7, 16, boss.hp / boss.max, '#c03cff');
         }
-        const left = Math.max(0, (boss ? END_AT : BOSS_AT) - time);
-        g.fillStyle = '#fffd'; g.font = '700 4px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText((boss ? '🏁 ' : '👹 ') + Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0'), W / 2, H / 2 - (boss ? 12 : 0));
+        const left = Math.max(0, (boss ? END_AT : BOSS_AT) - time), y = boss ? 5 : H / 2;
+        Paint.sym(g, boss ? 'fahne' : 'boss', W / 2 - (boss ? 9 : 0), y - (boss ? 0 : 2.4), 6);
+        Paint.text(g, Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0'), W / 2 + (boss ? 1 : 0), y + (boss ? 0 : 3.2), 5, { fill: '#ffe14a' });
       }
 
       let uiT = 0;

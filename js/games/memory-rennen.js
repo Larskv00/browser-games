@@ -62,7 +62,7 @@
         st.open = [];
         st.found = 0;
         st.cards = deal(st.round).map((sym, idx) => {
-          const card = el('div.mem-card', { 'data-idx': idx }, el('div.mem-face.back'), el('div.mem-face.front', { text: sym }));
+          const card = el('div.mem-card', { 'data-idx': idx }, el('div.mem-face.back'), el('div.mem-face.front', { rich: sym }));
           const c = { sym, el: card, done: false, up: false };
           ctx.tap(card, () => flip(st, c));
           st.grid.appendChild(card);

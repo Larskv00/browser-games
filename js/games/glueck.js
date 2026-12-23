@@ -6,6 +6,7 @@
 
   /* ======================================================= Bingo */
   const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+  const BCOL = ['#1f86f0', '#e8283c', '#f2a10c', '#2fae3e', '#a03ce0'];
   function bingoCard(rng) {
     const cols = LETTERS.map((_, c) => rng.shuffle(Array.from({ length: 15 }, (__, k) => c * 15 + k + 1)).slice(0, 5));
     const card = [];
@@ -43,7 +44,7 @@
         const wrap = el('div.bn');
         const top = el('div.bn-top');
         const grid = el('div.bn-grid');
-        LETTERS.forEach((l) => grid.appendChild(el('div.bn-l', { text: l })));
+        LETTERS.forEach((l, k) => grid.appendChild(el('div.bn-l.kugel', { text: l, style: { '--bc': BCOL[k] } })));
         const cells = card.map((v, i) => { const c = el('div.bn-cell' + (v === 0 ? '.free' : ''), { 'data-i': i, text: v === 0 ? '★' : String(v) }); grid.appendChild(c); return c; });
         const btn = el('button.bn-btn', { text: 'BINGO!' });
         wrap.append(top, grid, btn);
@@ -103,8 +104,8 @@
         st.forEach((o) => {
           const letter = last ? LETTERS[Math.floor((last - 1) / 15)] : '';
           o.top.replaceChildren(
-            el('div.bn-ball' + (fresh ? '.fresh' : ''), { text: last ? letter + ' ' + last : '…' }),
-            el('div.bn-hist', history.slice(-6, -1).reverse().map((h) => el('span', { text: String(h) }))));
+            el('div.bn-ball.kugel' + (fresh ? '.fresh' : ''), { style: { '--bc': last ? BCOL[Math.floor((last - 1) / 15)] : '#8b94a6' } }, el('span', { text: last ? letter + ' ' : '' }), el('b', { text: last ? String(last) : '…' })),
+            el('div.bn-hist', history.slice(-6, -1).reverse().map((h) => el('span.kugel', { text: String(h), style: { '--bc': BCOL[Math.floor((h - 1) / 15)] } }))));
           o.cells.forEach((c, i) => c.classList.toggle('on', o.marked[i]));
           const locked = performance.now() < o.lockUntil;
           o.btn.disabled = locked;
@@ -169,7 +170,7 @@
         const reels = [0, 1, 2, 3, 4].map((k) => { const r = el('div.fw-reel', { 'data-k': k }); reelsBox.appendChild(r); return r; });
         const spin = el('button.zone-btn.fw-spin', { text: 'Drehen' });
         const sheet = el('div.fw-sheet');
-        const rowEls = ROWS.map((row, k) => { const r = el('button.fw-row', { 'data-r': k }, el('span', { text: row.name }), el('b')); sheet.appendChild(r); return r; });
+        const rowEls = ROWS.map((row, k) => { const r = el('button.fw-row', { 'data-r': k }, el('span', { rich: row.name }), el('b')); sheet.appendChild(r); return r; });
         wrap.append(reelsBox, spin, sheet);
         z.body.appendChild(wrap);
         const o = { pi, reels, reelsBox, spin, rowEls, vals: [null, null, null, null, null], held: [false, false, false, false, false], spins: 0, used: ROWS.map(() => null), score: 0, done: false, anim: false };
@@ -233,7 +234,7 @@
       function render(o, spinning) {
         o.reels.forEach((r, k) => {
           const v = o.vals[k];
-          r.textContent = v == null ? '❔' : SYM[v];
+          r.innerHTML = v == null ? '<span class="fw-q">?</span>' : Sym.h(SYM[v]);
           r.classList.toggle('held', o.held[k]);
           r.classList.toggle('spin', !!spinning && !o.held[k]);
         });

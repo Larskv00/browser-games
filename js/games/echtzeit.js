@@ -53,6 +53,26 @@
       }));
       if (snakes.every((s) => s.cpu)) snakes.forEach((s) => { s.L.el.disabled = s.R.el.disabled = true; });
 
+      /** Glied der Schlangenkette, abwechselnd flach und hochkant. */
+      const linkSprite = (color, flat) => Paint.sprite('glied' + color + flat, 1.5, (q) => {
+        q.fillStyle = 'rgba(0,0,0,.6)'; q.beginPath(); q.ellipse(0, 0.1, 1.12, flat ? 1.08 : 0.72, 0, 0, Math.PI * 2); q.fill();
+        q.fillStyle = Paint.lin(q, 0, -1, 0, 1, [Art.lighter(color, 0.65), color, Art.darker(color, 0.5)]); q.beginPath(); q.ellipse(0, 0, 1, flat ? 0.96 : 0.6, 0, 0, Math.PI * 2); q.fill();
+        q.fillStyle = flat ? Art.darker(color, 0.62) : Art.lighter(color, 0.35); q.beginPath(); q.ellipse(0, 0, 0.42, flat ? 0.36 : 0.16, 0, 0, Math.PI * 2); q.fill();
+      }, 64);
+      const headSprite = (color) => Paint.sprite('kopf' + color, 1.8, (q) => {
+        q.fillStyle = Paint.rad(q, 0, 0, 0.6, 0, 0, 1.8, [[0, Paint.alpha(color, 0.8)], [1, Paint.alpha(color, 0)]]); Paint.circle(q, 0, 0, 1.8); q.fill();
+        q.strokeStyle = '#fff'; q.lineWidth = 0.12; q.fillStyle = Paint.lin(q, 0, -0.8, 0, 0.8, [Art.lighter(color, 0.5), color, Art.darker(color, 0.4)]);
+        q.beginPath(); q.moveTo(-0.9, -0.55); q.quadraticCurveTo(0, -1.05, 0.75, -0.6); q.quadraticCurveTo(1.35, 0, 0.75, 0.6); q.quadraticCurveTo(0, 1.05, -0.9, 0.55); q.closePath(); q.fill(); q.stroke();
+        [-0.42, 0.42].forEach((y) => { q.fillStyle = '#fff'; Paint.circle(q, 0.42, y, 0.3); q.fill(); q.fillStyle = '#101018'; Paint.circle(q, 0.53, y, 0.15); q.fill(); });
+      });
+      const bg = Paint.layer(ar, (g) => {
+        g.fillStyle = 'rgba(8,8,16,.86)'; g.fillRect(0, 0, SW, SH);
+        g.strokeStyle = 'rgba(255,150,50,.1)'; g.lineWidth = 0.2;
+        for (let x = 5; x < SW; x += 5) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, SH); g.stroke(); }
+        for (let y = 5; y < SH; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(SW, y); g.stroke(); }
+        Paint.neon(g, '#ff8a1c', 1, (q) => q.rect(0.6, 0.6, SW - 1.2, SH - 1.2));
+      });
+
       function stamp(x, y, owner, r) {
         const c0 = Math.floor((x - r) / CELL), c1 = Math.floor((x + r) / CELL);
         const r0 = Math.floor((y - r) / CELL), r1 = Math.floor((y + r) / CELL);
@@ -152,8 +172,10 @@
         }
         if (blocked(hx, hy, s.pi)) { s.x = nx; s.y = ny; kill(s); return; }
         if (draws) {
-          tg.strokeStyle = s.color; tg.lineWidth = 1.8;
+          tg.strokeStyle = Art.darker(s.color, 0.35); tg.lineWidth = 1.3;
           tg.beginPath(); tg.moveTo(s.x, s.y); tg.lineTo(nx, ny); tg.stroke();
+          s.link = (s.link || 0) + Math.hypot(nx - s.x, ny - s.y);
+          if (s.link > 1.35) { s.link = 0; s.flat = !s.flat; Paint.stamp(tg, linkSprite(s.color, s.flat), s.x, s.y, 1.5, s.a); }
           const steps = Math.max(1, Math.ceil(Math.hypot(nx - s.x, ny - s.y) / 0.3));
           for (let i = 1; i <= steps; i++) stamp(s.x + (nx - s.x) * i / steps, s.y + (ny - s.y) * i / steps, s.pi, 0.9);
         }
@@ -175,25 +197,22 @@
       function draw() {
         const g = ar.g;
         ar.begin();
-        g.fillStyle = '#0b1226'; g.fillRect(0, 0, SW, SH);
-        g.strokeStyle = '#ffffff12'; g.lineWidth = 0.15;
-        for (let x = 10; x < SW; x += 10) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, SH); g.stroke(); }
-        for (let y = 10; y < SH; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(SW, y); g.stroke(); }
+        bg();
         g.drawImage(trail, 0, 0, SW, SH);
-        g.strokeStyle = '#ffc83d'; g.lineWidth = 0.8; g.strokeRect(0.4, 0.4, SW - 0.8, SH - 0.8);
-        g.font = '5px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const beat = 1 + Math.sin(performance.now() / 180) * 0.05;
         powers.forEach((p) => {
-          g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(p.x, p.y, 3.6, 0, Math.PI * 2); g.fill();
-          g.fillText(p.icon, p.x, p.y + 0.3);
+          g.fillStyle = 'rgba(20,14,40,.9)'; Paint.circle(g, p.x, p.y, 3.9 * beat); g.fill();
+          g.strokeStyle = '#ffd21c'; g.lineWidth = 0.5; g.stroke(); g.strokeStyle = 'rgba(255,210,28,.3)'; g.lineWidth = 1.6; g.stroke();
+          Paint.sym(g, p.icon, p.x, p.y, 5.2 * beat);
         });
         snakes.forEach((s) => {
           g.globalAlpha = s.alive ? (s.fx.ghost > 0 ? 0.45 : 1) : 0.4;
-          g.fillStyle = '#fff'; g.beginPath(); g.arc(s.x, s.y, 1.4, 0, Math.PI * 2); g.fill();
-          g.fillStyle = s.color; g.beginPath(); g.arc(s.x, s.y, 1, 0, Math.PI * 2); g.fill();
           if (phase === 'wait') {
-            g.strokeStyle = s.color; g.lineWidth = 0.6;
-            g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x + Math.cos(s.a) * 7, s.y + Math.sin(s.a) * 7); g.stroke();
+            g.fillStyle = s.color; g.strokeStyle = '#fff'; g.lineWidth = 0.3;
+            g.save(); g.translate(s.x, s.y); g.rotate(s.a); g.beginPath(); g.moveTo(3, -0.5); g.lineTo(6.4, -0.5); g.lineTo(6.4, -1.6); g.lineTo(9, 0); g.lineTo(6.4, 1.6); g.lineTo(6.4, 0.5); g.lineTo(3, 0.5); g.closePath(); g.fill(); g.stroke(); g.restore();
           }
+          Paint.stamp(g, headSprite(s.color), s.x, s.y, 3, s.a);
+          if (!s.alive) Paint.sym(g, 'knall', s.x, s.y, 6);
           g.globalAlpha = 1;
         });
       }
@@ -269,7 +288,7 @@
         const s = [];
         for (let i = 0; i < 9; i++) s.push(ATOMS[Math.floor(r() * ATOMS.length)]);
         if (hit) s[Math.floor(r() * 9)] = '☢️';
-        return el('div.rx-grid', ...s.map((t) => el('span', { text: t })));
+        return el('div.rx-grid', ...s.map((t) => el('span', { rich: t })));
       },
     },
     {
@@ -353,7 +372,7 @@
         rule = order[ruleNo % order.length];
         ruleNo++;
         item = 0; matches = 0;
-        ruleEls.forEach((e) => { if (e) e.textContent = rule.text; });
+        ruleEls.forEach((e) => { if (e) e.innerHTML = '<span>' + Sym.rich(rule.text) + '</span>'; });
         stage.innerHTML = '';
         stage.appendChild(el('div.rx-new', { text: 'Neue Regel!' }));
         hit = false; claimed = true;
@@ -405,7 +424,7 @@
 
   /* ================================================================ Doppelblick */
   const SYMS = ['🍎', '🍌', '🍇', '🍓', '🍒', '🍍', '🥕', '🌽', '🍄', '🌵', '🌲', '🌻', '🌙', '⭐', '🌞', '⚡', '🔥', '💧', '❄️', '🌈',
-    '🎈', '🎁', '🎵', '🔔', '🔑', '🔒', '💡', '📌', '✂️', '⚓', '🚀', '🚗', '🚲', '⛵', '✈️', '🏠', '⏰', '🎲', '🧩', '🎯',
+    '🎈', '🎁', '🎵', '🔔', '🔑', '🔒', '💡', '📌', '✂️', '⚓', '🚀', '🚗', '🚲', '⛵', '✈️', '🏠', '🧲', '🎲', '🧩', '🎯',
     '🏆', '👑', '💎', '🐶', '🐱', '🐭', '🐰', '🦊', '🐻', '🐼', '🐸', '🐵', '🐔', '🐧', '🐢', '🐙', '🦋'];
 
   /** 57 Karten mit je 8 Symbolen, je zwei Karten teilen genau ein Symbol (endliche projektive Ebene, Ordnung 7). */
@@ -467,7 +486,7 @@
           const a = (k / 7) * Math.PI * 2 + rr() * 0.3;
           pos.push([50 + Math.cos(a) * 31, 50 + Math.sin(a) * 31]);
         }
-        return order.map((s, i) => ({ s, x: pos[i][0], y: pos[i][1], size: 14 + rr() * 8 + (i === 0 ? 3 : 0), rot: Math.floor(rr() * 360) }));
+        return order.map((s, i) => ({ s, x: pos[i][0], y: pos[i][1], size: 17 + rr() * 8 + (i === 0 ? 3 : 0), rot: Math.floor(rr() * 360) }));
       }
 
       const ui = ctx.zones.map((z, pi) => {
@@ -481,7 +500,7 @@
       function fill(wrap, card, seed, pi) {
         wrap.innerHTML = '';
         layoutCard(card, seed).forEach((it) => {
-          const sp = el('button.db-sym', { text: SYMS[it.s], style: { left: it.x + '%', top: it.y + '%', fontSize: it.size + 'cqw', transform: 'translate(-50%,-50%) rotate(' + it.rot + 'deg)' } });
+          const sp = el('button.db-sym', { rich: SYMS[it.s], style: { left: it.x + '%', top: it.y + '%', fontSize: it.size + 'cqw', transform: 'translate(-50%,-50%) rotate(' + it.rot + 'deg)' } });
           if (!ctx.players[pi].cpu) ctx.tap(sp, () => pick(pi, it.s, sp));
           wrap.appendChild(sp);
         });

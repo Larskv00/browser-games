@@ -195,20 +195,19 @@
         const th = ts * 1.15;
         const ox = (W - 6 * ts) / 2, oy = (H - trayH - 5 * th) / 2;
         area.replaceChildren(...tiles.slice().sort((a, b) => a.layer - b.layer).map((t) => {
-          const n = el('div.pk-tile' + (covered(t) ? '.dim' : ''), { 'data-t': t.id, text: FOOD[t.k] });
+          const n = el('div.pk-tile' + (covered(t) ? '.dim' : ''), { 'data-t': t.id, rich: FOOD[t.k] });
           n.style.cssText = 'left:' + (ox + t.x * ts - t.layer * 3) + 'px;top:' + (oy + t.y * th - t.layer * 3) + 'px;width:' + ts * 0.96 + 'px;height:' + th * 0.96 + 'px;font-size:' + ts * 0.55 + 'px;z-index:' + (t.layer * 10 + 1);
           return n;
         }));
         trayEl.style.height = trayH + 'px';
         trayEl.style.fontSize = trayH * 0.45 + 'px';
-        trayEl.replaceChildren(...Array.from({ length: 7 }, (_, i) => el('span' + (tray[i] ? '.full' : ''), { text: tray[i] ? FOOD[tray[i].k] : '' })));
+        trayEl.replaceChildren(...Array.from({ length: 7 }, (_, i) => el('span' + (tray[i] ? '.full' : ''), { rich: tray[i] ? FOOD[tray[i].k] : '' })));
       }
       return { render };
     },
   });
 
   /* ------------------------------------------------------------ Mahjong-Solitär */
-  const MJ = ['🌸', '🎋', '🐉', '🌙', '☀️', '⭐', '🍀', '🔥', '💧', '⚡', '🐟', '🍂', '❄️', '🍄', '🦋', '🔔'];
   function mjLayout() {
     const pos = [];
     for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) pos.push({ x: x + 1, y, layer: 0 });
@@ -242,7 +241,7 @@
           const pos = mjLayout().slice(0, 68).map((p) => ({ ...p, id: G.id() }));
           let left = pos.slice();
           let kind = 0;
-          const order = st.rng.shuffle(Array.from({ length: 34 }, (_, i) => Math.floor(i / 2) % MJ.length));
+          const order = st.rng.shuffle(Array.from({ length: 34 }, (_, i) => Math.floor(i / 2) % Mahjong.count));
           let ok = true;
           while (left.length) {
             const free = left.filter((t) => freeIn(left, t));
@@ -286,7 +285,7 @@
         const ox = (W - 10 * tw) / 2 + lift * 1.5, oy = (H - 5 * th) / 2 + lift * 1.5;
         area.replaceChildren(...tiles.slice().sort((a, b) => a.layer - b.layer || a.x - b.x).map((t) => {
           const isFree = free(t);
-          const n = el('div.mj-tile' + (isFree ? '' : '.blocked') + (sel === t ? '.sel' : ''), { 'data-t': t.id, text: MJ[t.k] });
+          const n = el('div.mj-tile' + (isFree ? '' : '.blocked') + (sel === t ? '.sel' : ''), { 'data-t': t.id, html: Mahjong.h(t.k) });
           n.style.cssText = 'left:' + (ox + t.x * tw - t.layer * lift) + 'px;top:' + (oy + t.y * th - t.layer * lift) + 'px;width:' + tw * 0.96 + 'px;height:' + th * 0.96 + 'px;font-size:' + tw * 0.55 + 'px;z-index:' + (t.layer * 100 + Math.round(t.x * 2));
           return n;
         }));

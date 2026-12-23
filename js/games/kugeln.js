@@ -3,20 +3,32 @@
   'use strict';
   const { V } = Arena;
 
-  const VCOL = ['#3da5ff', '#35d07f', '#ffc83d', '#ff8a3d', '#ff4f6d', '#c86bff', '#36d6d6', '#ff5fa2', '#9ad94a', '#e0b050', '#ffffff'];
+  const VCOL = ['#1f8cf0', '#22b04c', '#ffbe0a', '#ff7414', '#ec2338', '#a03ce8', '#12bcc4', '#ff4a9a', '#7ec41c', '#b07a24', '#e9edf5'];
   const colOf = (v) => VCOL[Math.min(VCOL.length - 1, Math.round(Math.log2(v)) - 1)];
   const label = (v) => v >= 1024 ? (v / 1024) + 'k' : String(v);
+  const drawBall = (g, x, y, r, v, alpha) => Paint.ball(g, x, y, r, colOf(v), label(v), alpha);
 
-  function drawBall(g, x, y, r, v, alpha) {
-    g.globalAlpha = alpha == null ? 1 : alpha;
-    g.fillStyle = colOf(v);
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff40'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.35, 0, Math.PI * 2); g.fill();
-    g.fillStyle = v >= 2048 ? '#10162a' : '#10162a';
-    g.font = '900 ' + (r * (v >= 100 ? 0.8 : 1)) + 'px system-ui, sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(label(v), x, y + r * 0.06);
-    g.globalAlpha = 1;
+  /** Ziellinie aus kleinen Lichtpunkten. */
+  function dots(g, pts, color) {
+    let rest = 3;
+    g.fillStyle = color;
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], l = Math.hypot(x1 - x0, y1 - y0);
+      for (; rest < l; rest += 3.4) { const t = rest / l; Paint.circle(g, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.7); g.fill(); }
+      rest -= l;
+    }
+  }
+  /** Abschussrampe aus Metall. */
+  function launcher(g, x, y, r, color) {
+    g.fillStyle = Paint.lin(g, x - r * 2, 0, x + r * 2, 0, ['#4a525c', '#f0f4f8', '#7a848f', '#2a3038']);
+    g.strokeStyle = '#10141a'; g.lineWidth = r * 0.12;
+    g.beginPath(); g.moveTo(x - r * 2.1, y + r * 1.9); g.quadraticCurveTo(x - r * 1.9, y - r * 0.1, x - r * 1.25, y + r * 0.2); g.arc(x, y, r * 1.28, Math.PI * 0.95, Math.PI * 0.05, true); g.quadraticCurveTo(x + r * 1.9, y - r * 0.1, x + r * 2.1, y + r * 1.9); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#0a0d14'; Paint.circle(g, x, y, r * 1.16); g.fill();
+    g.strokeStyle = color; g.lineWidth = r * 0.14; Paint.circle(g, x, y, r * 1.2); g.stroke();
+  }
+  function over(g, W, H, size) {
+    g.fillStyle = 'rgba(6,8,24,.72)'; g.beginPath(); g.roundRect(0, 0, W, H, 4); g.fill();
+    Paint.text(g, 'Vorbei', W / 2, H / 2, size, { fill: '#ffe14a', edge: '#5a1c00' });
   }
 
   /** Feld je Spieler: Canvas + Zielen per Ziehen, Schuss beim Loslassen. */
@@ -211,6 +223,18 @@
       }
 
       const fs = fields(ctx, BWD, BHT, (f, x, y) => shoot(st[f.pi], x, y));
+      fs.forEach((f) => {
+        const color = ctx.players[f.pi].color;
+        f.bg = Paint.layer(f.ar, (g) => {
+          g.fillStyle = Paint.lin(g, 0, 0, 0, BHT, ['rgba(20,60,150,.88)', 'rgba(4,14,58,.9)']); g.beginPath(); g.roundRect(-1, -1, BWD + 2, BHT + 2, 5); g.fill();
+          g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 0.3;
+          for (let row = 0; row < ROWS; row++) for (let c = 0; c < COLS; c++) { Paint.circle(g, BR + (row % 2 ? BR : 0) + c * 2 * BR, BR + row * RH, BR * 0.94); g.stroke(); }
+          const y = (ROWS - 1) * RH + BR * 0.2;
+          Paint.neon(g, '#ff3a4a', 0.7, (q) => { q.moveTo(1, y); q.lineTo(BWD - 1, y); });
+          g.lineWidth = 1.6; g.strokeStyle = Paint.lin(g, 0, 0, BWD, BHT, ['#ffffff', '#6fa8e8', '#1c4a9c', '#bfe0ff']); g.beginPath(); g.roundRect(-0.6, -0.6, BWD + 1.2, BHT + 1.2, 4.6); g.stroke();
+          launcher(g, BWD / 2, BHT - 8, BR, color);
+        });
+      });
 
       function cpu(s, dt) {
         s.cpuT -= dt;
@@ -233,31 +257,27 @@
       function draw(s, f) {
         const g = f.ar.g;
         f.ar.begin();
-        g.fillStyle = '#141a33'; g.fillRect(0, 0, BWD, BHT);
-        g.strokeStyle = '#ff4f6d88'; g.lineWidth = 0.5; g.setLineDash([2, 2]);
-        g.beginPath(); g.moveTo(0, (ROWS - 1) * RH + BR * 0.2); g.lineTo(BWD, (ROWS - 1) * RH + BR * 0.2); g.stroke(); g.setLineDash([]);
+        f.bg();
         s.grid.forEach((rw, ri) => rw.forEach((v, c) => { if (v) { const [x, y] = pos(s, ri, c); drawBall(g, x, y, BR * 0.96, v); } }));
         s.pop.forEach((p) => drawBall(g, p.x, p.y, BR * (p.fall ? 0.9 : 1 + (0.3 - p.t)), p.v, Math.max(0, p.t / (p.fall ? 0.6 : 0.3))));
         const sx = BWD / 2, sy = BHT - 8;
         if (f.aim && s.alive) {
           const ang = V.clamp(Math.atan2(f.aim[1] - sy, f.aim[0] - sx), -Math.PI + 0.12, -0.12);
-          g.strokeStyle = '#ffffff88'; g.lineWidth = 0.6; g.setLineDash([1.5, 2]);
           const b = { x: sx, y: sy, vx: Math.cos(ang), vy: Math.sin(ang) };
-          g.beginPath(); g.moveTo(sx, sy);
+          const pts = [[sx, sy]];
           for (let t = 0; t < 160; t++) {
             b.x += b.vx; b.y += b.vy;
-            if (b.x < BR || b.x > BWD - BR) { b.vx = -b.vx; g.lineTo(b.x, b.y); }
+            if (b.x < BR || b.x > BWD - BR) { b.vx = -b.vx; pts.push([b.x, b.y]); }
             if (b.y < BR + s.grid.length * RH * 0.9) break;
           }
-          g.lineTo(b.x, b.y); g.stroke(); g.setLineDash([]);
+          pts.push([b.x, b.y]);
+          dots(g, pts, 'rgba(255,255,255,.85)');
         }
         if (s.ball) drawBall(g, s.ball.x, s.ball.y, BR * 0.96, s.ball.v);
         else if (s.alive) drawBall(g, sx, sy, BR, s.cur);
-        drawBall(g, sx + 14, sy + 3, BR * 0.6, s.next, 0.7);
+        drawBall(g, sx + 15, sy + 3, BR * 0.66, s.next);
         if (!s.alive) {
-          g.fillStyle = '#000a'; g.fillRect(0, 0, BWD, BHT);
-          g.fillStyle = '#fff'; g.font = '900 9px system-ui, sans-serif'; g.textAlign = 'center';
-          g.fillText('Vorbei', BWD / 2, BHT / 2);
+          over(g, BWD, BHT, 16);
         }
       }
 
@@ -392,6 +412,23 @@
       }
 
       const fs = fields(ctx, SW, SH, (f, x, y) => shoot(st[f.pi], x, y));
+      const core = Paint.sprite('kern', 1.6, (g) => {
+        g.fillStyle = Paint.rad(g, 0, 0, 0.5, 0, 0, 1.6, [[0, 'rgba(255,90,240,.9)'], [1, 'rgba(255,60,230,0)']]); Paint.circle(g, 0, 0, 1.6); g.fill();
+        g.fillStyle = Paint.rad(g, -0.3, -0.35, 0.05, 0, 0, 1, [[0, '#ffffff'], [0.35, '#ff9af2'], [0.75, '#c02ae0'], [1, '#4a0a78']]); Paint.circle(g, 0, 0, 1); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 0.09; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(0, 0, 0.72, k * 2.1, k * 2.1 + 1.3); g.stroke(); }
+        g.fillStyle = '#fff'; g.beginPath(); for (let k = 0; k < 10; k++) { const q = k * Math.PI / 5, r = k % 2 ? 0.2 : 0.46; g.lineTo(Math.cos(q) * r, Math.sin(q) * r); } g.closePath(); g.fill();
+      });
+      fs.forEach((f) => {
+        const color = ctx.players[f.pi].color;
+        f.bg = Paint.layer(f.ar, (g) => {
+          g.fillStyle = Paint.rad(g, CX, CY, 4, CX, CY, LIMIT + 3, [[0, 'rgba(110,24,150,.92)'], [0.6, 'rgba(38,8,74,.94)'], [1, 'rgba(12,3,32,.94)']]); Paint.circle(g, CX, CY, LIMIT + 2); g.fill();
+          g.strokeStyle = 'rgba(255,150,255,.16)'; g.lineWidth = 0.35;
+          for (let r = 12; r < LIMIT; r += 6.5) { Paint.circle(g, CX, CY, r); g.stroke(); }
+          for (let k = 0; k < 12; k++) { const q = k * Math.PI / 6; g.beginPath(); g.moveTo(CX + Math.cos(q) * 8, CY + Math.sin(q) * 8); g.lineTo(CX + Math.cos(q) * LIMIT, CY + Math.sin(q) * LIMIT); g.stroke(); }
+          Paint.neon(g, '#ff4ae0', 1, (q) => q.arc(CX, CY, LIMIT, 0, Math.PI * 2));
+          launcher(g, SW / 2, SH - 6, R * 1.3, color);
+        });
+      });
 
       function cpu(s, dt) {
         s.cpuT -= dt;
@@ -418,28 +455,20 @@
       function draw(s, f) {
         const g = f.ar.g;
         f.ar.begin();
-        g.fillStyle = '#150f2b'; g.fillRect(0, 0, SW, SH);
-        g.strokeStyle = '#ff4f6d88'; g.lineWidth = 0.5; g.setLineDash([2, 2]);
-        g.beginPath(); g.arc(CX, CY, LIMIT, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-        g.save(); g.translate(CX, CY); g.rotate(s.rot);
-        g.fillStyle = '#c86bff'; g.beginPath(); g.arc(0, 0, CORE, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#ffffff66'; g.lineWidth = 0.8; g.beginPath(); g.arc(0, 0, CORE * 0.6, 0, 4); g.stroke();
-        g.restore();
+        f.bg();
+        Paint.stamp(g, core, CX, CY, CORE * 1.6, s.rot);
         s.balls.forEach((b) => { const [x, y] = xy(s, b); drawBall(g, x, y, R, b.v); });
         s.pop.forEach((p) => drawBall(g, p.x, p.y, R, p.v, Math.max(0, p.t / 0.7)));
         const sx = SW / 2, sy = SH - 6;
         if (f.aim && s.alive) {
           const ang = V.clamp(Math.atan2(f.aim[1] - sy, f.aim[0] - sx), -Math.PI + 0.25, -0.25);
-          g.strokeStyle = '#ffffff88'; g.lineWidth = 0.6; g.setLineDash([1.5, 2]);
-          g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(ang) * 130, sy + Math.sin(ang) * 130); g.stroke(); g.setLineDash([]);
+          dots(g, [[sx, sy], [sx + Math.cos(ang) * 95, sy + Math.sin(ang) * 95]], 'rgba(255,230,255,.85)');
         }
         if (s.ball) drawBall(g, s.ball.x, s.ball.y, R, s.ball.v);
-        else if (s.alive) drawBall(g, sx, sy, R * 1.1, s.cur);
-        drawBall(g, sx + 14, sy + 3, R * 0.65, s.next, 0.7);
+        else if (s.alive) drawBall(g, sx, sy, R * 1.35, s.cur);
+        drawBall(g, sx + 14, sy + 2, R * 0.85, s.next);
         if (!s.alive) {
-          g.fillStyle = '#000a'; g.fillRect(0, 0, SW, SH);
-          g.fillStyle = '#fff'; g.font = '900 10px system-ui, sans-serif'; g.textAlign = 'center';
-          g.fillText('Vorbei', SW / 2, SH / 2);
+          over(g, SW, SH, 16);
         }
       }
 

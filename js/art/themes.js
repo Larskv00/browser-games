@@ -57,7 +57,7 @@
     klopfpoker: { tex: ['feltred', 'leatherblack'], skin: 'casino', logo: ['Klopf\nPoker', { font: 'bangers', fill: ['#ffffff', '#ff8a8a', '#e01c2c'], edge: '#1c0406' }], back: ['#8a1622', '#ffb0a0', 'raute'], cats: ['Karten'] },
 
     wuerfelblock: { tex: ['paper', 'grainred'], skin: 'wooddark', full: 1, logo: ['Würfel\nblock', { font: 'rye', fill: ['#ffe9b0', '#d08a3a'], edge: '#2a0f05' }], cats: ['Würfel', 'Top20', 'Klassiker'] },
-    'wuerfelblock-turbo': { tex: ['rock', 'sandstone'], skin: 'stone', full: 1, logo: ['Würfelblock\nTurbo', { font: 'black', fill: ['#f4f2ea', '#9a968a'], edge: '#1c1c18' }], cats: ['Würfel'] },
+    'wuerfelblock-turbo': { tex: ['paper'], skin: 'stone', full: 1, logo: ['Würfelblock\nTurbo', { font: 'black', fill: ['#f4f2ea', '#9a968a'], edge: '#1c1c18' }], cats: ['Würfel'] },
     symbolwuerfel: { skin: 'purple', full: 1, logo: ['Symbol\nwürfel', { style: 'neon', fill: ['#ff4fd0'] }], cats: ['Würfel'] },
     wuerfelflitzer: { tex: ['leather', 'metal'], skin: 'leather', full: 1, logo: ['Würfel\nflitzer', { font: 'bangers', fill: ['#ffffff', '#9ac8ff', '#2f6fe0'], edge: '#050f33' }], cats: ['Würfel', 'Action'] },
     bluffwuerfel: { tex: ['feltdark'], skin: 'black', logo: ['Bluff\nWürfel', { font: 'bangers', fill: ['#ffb52e', '#ff5a14'], edge: '#120804' }], cats: ['Würfel', 'Klassiker'] },

@@ -61,60 +61,51 @@
         const { g, canvas } = b;
         const s = canvas.height / 100;
         g.setTransform(s, 0, 0, s, 0, 0);
-        // Himmel
-        const sky = g.createLinearGradient(0, 0, 0, 100);
-        sky.addColorStop(0, '#1b3d6e'); sky.addColorStop(1, '#3f8fb8');
-        g.fillStyle = sky; g.fillRect(0, 0, b.W, 100);
-        // Hügel im Hintergrund (Parallax)
-        g.fillStyle = '#2c6f8f';
-        for (let k = -1; k < b.W / 40 + 2; k++) {
-          const x = k * 40 - (dist * 0.3) % 40;
-          g.beginPath(); g.arc(x, 100, 26, Math.PI, 0); g.fill();
+        // Himmel mit Wolken, Hügel in zwei Tiefen
+        g.fillStyle = Paint.lin(g, 0, 0, 0, 100, ['#1f9df0', '#7fd4ff', '#e4f8ff']); g.fillRect(0, 0, b.W, 100);
+        for (let k = -1; k < b.W / 46 + 2; k++) {
+          const i = k + Math.floor(dist * 0.12 / 46);
+          Paint.cloud(g, i * 46 - dist * 0.12 + 10, 14 + (Math.abs(i * 37) % 34), 5 + (Math.abs(i * 13) % 4));
         }
+        [[0.22, '#8fd0a0', 34, 24, 90], [0.45, '#4fae5c', 26, 17, 94]].forEach(([v, col, step, r, y]) => {
+          g.fillStyle = col;
+          for (let k = -1; k < b.W / step + 2; k++) { g.beginPath(); g.ellipse(k * step - (dist * v) % step, y, r, r * 0.8, 0, Math.PI, 0); g.fill(); }
+        });
         // Säulen
         const first = Math.max(0, Math.floor((dist - birdX(b) - PIPE_W) / SPACING) - 1);
         for (let i = first; i < first + Math.ceil(b.W / SPACING) + 3; i++) {
           const px = 60 + i * SPACING - dist + birdX(b);
           if (px > b.W + 2) break;
           const gy = gapY(i);
-          g.fillStyle = '#35d07f';
-          g.fillRect(px, 0, PIPE_W, gy - GAP / 2);
-          g.fillRect(px, gy + GAP / 2, PIPE_W, 100 - (gy + GAP / 2));
-          g.fillStyle = '#1f9a5a';
-          g.fillRect(px - 1.2, gy - GAP / 2 - 4, PIPE_W + 2.4, 4);
-          g.fillRect(px - 1.2, gy + GAP / 2, PIPE_W + 2.4, 4);
+          pillar(g, px, 0, gy - GAP / 2, true);
+          pillar(g, px, gy + GAP / 2, 95 - (gy + GAP / 2), false);
         }
         // Boden
-        g.fillStyle = '#7a5a3a'; g.fillRect(0, 95, b.W, 5);
-        g.fillStyle = '#4caf50'; g.fillRect(0, 94, b.W, 1.6);
+        g.fillStyle = Paint.lin(g, 0, 94, 0, 100, ['#8a5a2c', '#5a3616']); g.fillRect(0, 95, b.W, 5);
+        g.fillStyle = Paint.lin(g, 0, 92.6, 0, 96, ['#8ee04a', '#3c9a22']); g.fillRect(0, 93.4, b.W, 2.4);
+        g.fillStyle = '#3c9a22'; g.beginPath(); for (let x = -(dist % 3); x < b.W + 3; x += 3) { g.moveTo(x, 95.6); g.lineTo(x + 1.5, 97.2); g.lineTo(x + 3, 95.6); } g.fill();
         // Vogel
-        const bx = birdX(b);
-        g.save();
-        g.translate(bx, b.y);
-        g.rotate(Math.max(-0.5, Math.min(1.1, b.vy / 90)));
-        g.globalAlpha = b.alive ? 1 : 0.55;
-        g.fillStyle = ctx.players[b.pi].color;
-        g.beginPath(); g.ellipse(0, 0, R * 1.25, R, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ffffffcc';
-        g.beginPath(); g.ellipse(-1.2, 0.6 - b.wing * 1.6, 2.2, 1.3, -0.4, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(1.9, -1, 1.25, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#0d1428'; g.beginPath(); g.arc(2.3, -1, 0.6, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ff8a3d'; g.beginPath(); g.moveTo(4, -0.3); g.lineTo(6.4, 0.5); g.lineTo(4, 1.3); g.fill();
-        g.restore();
+        Paint.bird(g, birdX(b), b.y, R * 1.12, ctx.players[b.pi].color, b.wing, Math.max(-0.5, Math.min(1.1, b.vy / 90)), !b.alive);
         // Punkte groß im Bild
-        g.fillStyle = '#ffffffd0';
-        g.font = '900 12px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.fillText(String(b.score), b.W / 2, 16);
+        Paint.text(g, String(b.score), b.W * 0.7, 13, 14, { edge: '#0c3a7a' });
         if (countdown > 0) {
-          g.font = '900 26px system-ui, sans-serif';
-          g.fillText(String(Math.ceil(countdown)), b.W / 2, 58);
-          g.font = '700 6px system-ui, sans-serif';
-          g.fillText('Tippen zum Flattern', b.W / 2, 70);
-        } else if (!b.alive) {
-          g.font = '900 10px system-ui, sans-serif';
-          g.fillText('Aus!', b.W / 2, 52);
-        }
+          Paint.text(g, String(Math.ceil(countdown)), b.W / 2, 48, 30, { fill: '#ffe14a', edge: '#7a2a00' });
+          Paint.text(g, 'Tippen zum Flattern', b.W / 2, 71, 7.5, { edge: '#0c3a7a' });
+        } else if (!b.alive) Paint.text(g, 'Aus!', b.W / 2, 48, 20, { fill: '#ff5a4a', edge: '#4a0408' });
+      }
+
+      /** Holzpfahl mit Mooskappe, oben hängend oder unten stehend. */
+      function pillar(g, x, y, h, hang) {
+        if (h <= 0) return;
+        g.save(); g.translate(x, y);
+        g.fillStyle = Paint.lin(g, 0, 0, PIPE_W, 0, ['#5a3414', '#b87a3c', '#e0a864', '#a06228', '#4a290e']); g.fillRect(0, 0, PIPE_W, h);
+        g.strokeStyle = 'rgba(60,30,8,.55)'; g.lineWidth = 0.45;
+        for (let k = 6; k < h - 3; k += 9) { const q = hang ? h - k : k + 3; g.beginPath(); g.moveTo(0, q); g.quadraticCurveTo(PIPE_W / 2, q + 1.6, PIPE_W, q); g.stroke(); }
+        g.strokeStyle = '#3a1f08'; g.lineWidth = 0.6; g.strokeRect(0, -1, PIPE_W, h + 2);
+        const cy = hang ? h - 4.4 : 0;
+        g.fillStyle = Paint.lin(g, -1.4, 0, PIPE_W + 1.4, 0, ['#2f7a16', '#9be84e', '#62c02c', '#23600e']); g.strokeStyle = '#1c4a0a'; g.lineWidth = 0.5;
+        g.beginPath(); g.roundRect(-1.4, cy, PIPE_W + 2.8, 4.4, 1.6); g.fill(); g.stroke();
+        g.restore();
       }
 
       function collide(b) {

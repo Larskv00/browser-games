@@ -49,7 +49,7 @@
 
   /** Knopf in der Leiste eines Spielers, der gehalten werden kann. */
   function barBtn(ctx, pi, text, cls) {
-    const b = el('button.ar-btn' + (cls ? '.' + cls : ''), { text });
+    const b = el('button.ar-btn' + (cls ? '.' + cls : ''), { rich: text });
     ctx.bars[pi].controls.appendChild(b);
     const st = hold(ctx, b);
     st.el = b;

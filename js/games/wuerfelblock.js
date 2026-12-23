@@ -146,11 +146,11 @@
             const can = !used && st.rollsLeft < 3 && !st.done;
             const v = used ? st.sheet[c.id] : can ? c.score(st.dice) : '';
             return el('div.wb-row' + (used ? '.used' : '') + (can ? '.can' : '') + (can && v === 0 ? '.zero' : ''), { 'data-cat': c.id },
-              el('span', { text: c.name }), el('b', { text: String(v) }));
+              c.upper && !cfg.symbols ? Dice.dieEl(+c.id.slice(1)) : null, el('span', { rich: c.name }), el('b', { text: String(v) }));
           };
           const upCats = cats.filter((c) => c.upper), lowCats = cats.filter((c) => !c.upper);
           st.sheetEl.replaceChildren(
-            el('div.wb-col', upCats.map(row), el('div.wb-row.sum', el('span', { text: 'Bonus (ab ' + (cfg.bonusAt || 63) + ')' }), el('b', { text: t.bonus ? '+35' : t.up + '/' + (cfg.bonusAt || 63) }))),
+            el('div.wb-col', upCats.map(row), el('div.wb-row.sum', el('span', { text: 'Bonus' }), el('b', { text: t.bonus ? '+35' : t.up + '/' + (cfg.bonusAt || 63) }))),
             el('div.wb-col', lowCats.map(row), cfg.timeBonus ? el('div.wb-row.sum', el('span', { text: 'Zeitbonus' }), el('b', { text: '+' + st.bonusPts })) : null));
           ctx.setScore(st.pi, t.total);
           if (!st.done) ctx.setStatus(st.pi, 'Zug ' + (Object.keys(st.sheet).length + 1) + ' von ' + cats.length);
