@@ -32,6 +32,12 @@
 .bar.active .bar-name { animation: barbreath 1.5s ease-in-out infinite; }
 @keyframes barbreath { 50% { box-shadow: 0 2px 4px #0008, 0 0 0 4px #ffffff70, inset 0 -2px 3px #0004; } }
 
+/* Zugzeit */
+.turn-bar { position: absolute; z-index: 5; left: 50%; bottom: 7px; width: min(46%, 420px); height: 7px; transform: translateX(-50%); border-radius: 9px; overflow: hidden; background: #000a; box-shadow: 0 0 0 1px #fff9; pointer-events: none; }
+.turn-bar i { display: block; height: 100%; transform-origin: left; background: linear-gradient(180deg, #fff9, #fff0 50%), linear-gradient(90deg, #ff4a2a, #ffc81c 35%, #4ad03a); }
+.turn-bar.low i { background: #ff3a2a; }
+.zone-inner > .turn-bar { bottom: auto; top: 5px; }
+
 /* Rundenzähler am Platz */
 .seat-round { flex: none; display: grid; justify-items: center; padding: 2px 9px; border-radius: 8px; font: 700 13px/1.25 system-ui, sans-serif; white-space: nowrap; color: #fff; background: #0a0f2ec8; border: 1px solid #ffffff60; text-shadow: none; }
 .seat-round b { font-size: 15px; font-variant-numeric: tabular-nums; }

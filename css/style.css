@@ -168,12 +168,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .bar.active .ff-pick:not(.blocked):active { transform: scale(.9); }
 
 /* ---------- Farbjagd ---------- */
-.fj-grid { position: absolute; inset: 0; display: grid; gap: 8px; padding: 10px;
-  grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), 1fr); }
-.fj-cell { border-radius: 16px; background: #1d2644; border: 2px solid #ffffff10; transition: background .12s; }
-.fj-cell.pop { animation: pop .18s ease-out; }
-.fj-cell.hit { background: #fff !important; transform: scale(.9); }
-.fj-cell.miss { background: #000 !important; animation: shake .25s; }
 
 /* ---------- Flatterflug ---------- */
 .ff-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

@@ -58,32 +58,31 @@ const WINDOWS = +process.env.WINDOWS || 8;
     await free[0].click();
     check('Farbflut: Zug gewechselt', (await page.$eval('.bar.active', (b) => b.dataset.seat)) !== seat);
   });
-  // Memory: 4 Spieler, Karten antippen
+  // Memory: gemeinsames Feld, Paar bringt Punkte und noch einen Zug
   job('memory-rennen Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
-    await setup('memory-rennen', 4, []);
-    await page.waitForTimeout(300);
-    if (SHOTS) await page.screenshot({ path: SHOTS + '/memory-rennen.png' });
-    const syms = await page.$$eval('.zone[data-seat="0"] .mem-card', (cs) => cs.map((c) => c.querySelector('.front').textContent));
-    const first = syms[0]; const pair = syms.indexOf(first, 1);
-    await page.click('.zone[data-seat="0"] .mem-card[data-idx="0"]');
-    await page.click('.zone[data-seat="0"] .mem-card[data-idx="' + pair + '"]');
-    check('Memory: Paar zählt', (await page.$eval('.zone[data-seat="0"] .zone-score', (e) => e.textContent)) === '1');
-    // obere Zone (gedreht) antippen
-    await page.click('.zone[data-seat="2"] .mem-card[data-idx="0"]');
-    check('Memory: gedrehte Zone reagiert', (await page.$$('.zone[data-seat="2"] .mem-card.up')).length === 1);
+    await setup('memory-rennen', 2, []);
+    await W(900);
+    const syms = await page.$$eval('.mem-card', (cs) => cs.map((c) => c.querySelector('.front').textContent));
+    const pair = syms.indexOf(syms[0], 1), other = syms.findIndex((s, i) => i && i !== pair), wrong = syms.findIndex((s, i) => i > other && i !== pair && s !== syms[other]);
+    await page.click('.mem-card[data-idx="0"]'); await page.click('.mem-card[data-idx="' + pair + '"]'); await W(1200);
+    check('Memory: Paar zählt und man ist nochmal dran', (await page.$eval('.bar[data-seat="0"] .bar-score', (e) => e.textContent)) === '10' && (await activeSeat()) === '0');
+    await page.click('.mem-card[data-idx="' + other + '"]'); await page.click('.mem-card[data-idx="' + wrong + '"]'); await W(1300);
+    check('Memory: ohne Paar ist der Nächste dran', (await activeSeat()) === '1' && (await page.$$('.mem-card.up:not(.gone)')).length === 0);
   });
-  // Farbjagd: 2 Spieler, eigene Farbe treffen
+  job('memory-rennen', async ({ page, setup, waitResult }) => {
+    await setup('memory-rennen', 4, [0, 1, 2, 3]);
+    check('memory-rennen (4 Computer) endet mit Ergebnis', await waitResult(150000));
+  });
+  // Farbjagd: eigene Farbe auf dem gemeinsamen Feld treffen
   job('farbjagd Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('farbjagd', 2, []);
-    await page.waitForTimeout(2500);
-    if (SHOTS) await page.screenshot({ path: SHOTS + '/farbjagd.png' });
-    const hitOk = await page.evaluate(() => {
-      const z = document.querySelector('.zone[data-seat="0"]');
-      const col = getComputedStyle(z).getPropertyValue('--pc').trim();
-      return col;
-    });
-    const lit = await page.$$('.zone[data-seat="0"] .fj-cell[style*="background"]');
-    check('Farbjagd: Felder leuchten auf (' + hitOk + ')', lit.length > 0);
+    const t = await page.waitForSelector('.fj-tile[data-who="1"]', { timeout: 8000 });
+    await t.click({ force: true }); await W(200);
+    check('Farbjagd: Treffer zählt für die Farbe des Steins', +(await page.$eval('.bar[data-seat="1"] .bar-score', (e) => e.textContent)) > 0);
+  });
+  job('farbjagd', async ({ page, setup, waitResult }) => {
+    await setup('farbjagd', 4, [0, 1, 2, 3]);
+    check('farbjagd (4 Computer) endet mit Ergebnis', await waitResult(50000));
   });
   // Flatterflug: 2 Spieler, einer flattert, beide stürzen irgendwann
   job('flatterflug Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {

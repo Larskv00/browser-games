@@ -227,6 +227,23 @@
         over = true;
         setTimeout(() => showResult(game, players, result || {}, stage, series), 650);
       },
+      /** Zugzeit in der Leiste eines Platzes. Ein neuer Aufruf ersetzt den alten, turnTimer(null) hält an. */
+      turnTimer(i, seconds, onEnd) {
+        if (turn) { turn.dead = true; turn.bar.remove(); turn = null; }
+        const s = i == null ? null : seats[i];
+        if (!s) return;
+        const t = turn = { bar: el('div.turn-bar', el('i')), end: performance.now() + seconds * 1000, dead: false };
+        s.inner.appendChild(t.bar);
+        const step = () => {
+          if (t.dead || over || !t.bar.isConnected) return;
+          const left = Math.max(0, t.end - performance.now());
+          t.bar.firstChild.style.transform = 'scaleX(' + left / seconds / 1000 + ')';
+          t.bar.classList.toggle('low', left < 4000);
+          if (left > 0) { requestAnimationFrame(step); return; }
+          t.bar.remove(); turn = null; onEnd();
+        };
+        step();
+      },
       /** Countdown-Anzeige im Stage-Zentrum, ruft fn nach Ablauf. */
       timerBar(seconds, onEnd) {
         const bar = el('div.timer-bar', el('div.timer-fill'));
@@ -245,7 +262,7 @@
       },
     };
 
-    let seats = [];
+    let seats = [], turn = null;
     const layout = game.layout || 'board';
     if (layout === 'zones') seats = buildZones(stage, players, ctx, scene, game);
     else seats = buildBoard(stage, players, ctx, scene, game);
