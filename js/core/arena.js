@@ -29,9 +29,10 @@
     a.begin = () => { a.g.setTransform(1, 0, 0, 1, 0, 0); a.g.clearRect(0, 0, cv.width, cv.height); a.g.setTransform(a.scale, 0, 0, a.scale, a.ox, a.oy); };
     a.toWorld = (cx, cy) => {
       const r = cv.getBoundingClientRect();
-      const dpr = cv.width / r.width;
-      let px = (cx - r.left) * dpr, py = (cy - r.top) * dpr;
-      if (a.flip) { px = cv.width - px; py = cv.height - py; } // Bereich um 180° gedreht
+      const dpr = cv.width / cv.offsetWidth;
+      // vom Mittelpunkt aus rechnen, damit auch gedrehte Bereiche stimmen
+      const [dx, dy] = U.unrotate(cx - r.left - r.width / 2, cy - r.top - r.height / 2, a.zone ? a.zone.rot : 0);
+      const px = cv.width / 2 + dx * dpr, py = cv.height / 2 + dy * dpr;
       return [(px - a.ox) / a.scale, (py - a.oy) / a.scale];
     };
     return a;

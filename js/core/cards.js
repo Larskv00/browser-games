@@ -1,5 +1,5 @@
 /*
- * Karten-Baustein: Deck, Kartengrafik (reines HTML/CSS) und ein Rahmen für
+ * Karten-Baustein: Deck, Kartengrafik (Bilder aus js/art/faces.js, der Text bleibt für Vorleser und Tests im Dokument) und ein Rahmen für
  * Patiencen, bei denen alle gleichzeitig im eigenen Bereich dasselbe Blatt spielen.
  */
 (function () {
@@ -25,7 +25,7 @@
   function cardEl(card, faceUp) {
     const up = faceUp == null ? card.up : faceUp;
     if (!up) return el('div.card.back', { 'data-id': card.id });
-    return el('div.card.up' + (red(card) ? '.red' : ''), { 'data-id': card.id },
+    return el('div.card.up' + (red(card) ? '.red' : ''), { 'data-id': card.id, style: { backgroundImage: Faces.url(card.r, card.s) } },
       el('span.ci', el('b', { text: LABEL[card.r] }), el('i', { text: SUITS[card.s] })),
       el('span.cc', { text: card.r > 10 ? LABEL[card.r] : SUITS[card.s] }),
       el('span.ci.br', el('b', { text: LABEL[card.r] }), el('i', { text: SUITS[card.s] })));

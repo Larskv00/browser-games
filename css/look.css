@@ -1,0 +1,115 @@
+/*
+ * Aussehen des Tisches nach dem Vorbild der Multi-Touch-Tische: gemalte Kulissen, Anzeigen aus Holz, Stein,
+ * Metall oder Neon, plastische Knöpfe und Spielsteine. Liegt über style.css, das die Anordnung regelt.
+ * Die Variablen --plate, --ink, --edge, --hi, --btn1, --btn2, --btnink kommen je Spiel aus js/art/themes.js.
+ */
+:root { --bg: #141a5e; font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+.wordmark { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Gezeichnete Figuren: Bild statt Emoji, das Zeichen bleibt als versteckter Text */
+.sy { display: inline-block; width: 1em; height: 1em; background: center / contain no-repeat; vertical-align: -.12em; flex: none; font-style: normal; }
+.sy s, .card.up > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; }
+.em { font-style: normal; }
+
+/* ---------- Bühne ---------- */
+.stage { background: #0c0d14; color: #fff; }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.corner-logo { position: absolute; z-index: 1; pointer-events: none; filter: drop-shadow(0 4px 6px #0008); }
+.corner-logo.b { transform: rotate(180deg); }
+
+/* Spielerfarbe als Schildchen */
+.bar-name { padding: 3px 12px 3px 8px; border-radius: 8px; color: #fff; font-weight: 800; font-size: 17px; text-shadow: 0 1px 2px #0009;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 78%, #fff), var(--pc) 45%, var(--pcd)); border: 2px solid #ffffffb0; box-shadow: 0 2px 4px #0008, inset 0 -2px 3px #0004; }
+.bar-name .seat-dot { width: 13px; height: 13px; border: 2px solid #fff; box-shadow: none; }
+
+/* ---------- Leisten am gemeinsamen Brett ---------- */
+.bar-inner { background: none !important; border: 0; justify-content: center; gap: 12px; padding: 5px max(64px, calc((100% - 980px) / 2 + 18px)); color: var(--ink); text-shadow: var(--ink-sh); }
+.bar-inner::before { content: ''; position: absolute; z-index: -1; inset: 5px max(52px, calc((100% - 1010px) / 2)); border-radius: 14px; background: var(--plate); border: 2px solid var(--edge);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--hi) 65%, transparent), inset 0 -3px 6px #0006, 0 4px 10px #0009; transition: box-shadow .2s; }
+.side-left .bar-inner, .side-right .bar-inner { padding: 5px 16px; }
+.side-left .bar-inner::before, .side-right .bar-inner::before { inset: 5px 4px; }
+.bar.active .bar-inner::before { box-shadow: 0 0 0 3px var(--pc), 0 0 0 5px #ffffffc0, 0 0 26px 4px var(--pc), inset 0 2px 0 color-mix(in srgb, var(--hi) 65%, transparent), inset 0 -3px 6px #0006; }
+.bar-status, .bar.active .bar-status { color: var(--ink); font-weight: 700; }
+.bar:not(.active) .bar-status { opacity: .8; }
+.bar-score, .zone-score { color: var(--ink); text-shadow: var(--ink-sh); }
+.glowskin .bar-inner::before, .glowskin .zone-head { box-shadow: 0 0 12px var(--neon), inset 0 0 14px color-mix(in srgb, var(--neon) 45%, transparent); }
+.glowskin .bar.active .bar-inner::before { box-shadow: 0 0 0 3px var(--pc), 0 0 26px 6px var(--pc), inset 0 0 14px color-mix(in srgb, var(--neon) 45%, transparent); }
+
+/* ---------- Eigene Bereiche ---------- */
+.zone { padding: 0; }
+.zone-inner { inset: auto; border: 0; border-radius: 0; background: none; overflow: hidden; align-items: stretch; }
+.zone-inner::after { content: ''; position: absolute; inset: 3px; border-radius: 10px; pointer-events: none; z-index: 9; border: 2px solid color-mix(in srgb, var(--pc) 85%, #fff); box-shadow: inset 0 0 14px color-mix(in srgb, var(--pc) 70%, transparent), 0 0 6px #000a; }
+.stage.solo .zone-inner::after { display: none; }
+.zone-head { position: relative; align-self: center; z-index: 6; gap: 12px; min-height: 44px; margin: 2px 8px 9px; padding: 4px 14px; max-width: calc(100% - 20px); border-radius: 12px;
+  background: var(--plate); border: 2px solid var(--edge); color: var(--ink); text-shadow: var(--ink-sh); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--hi) 65%, transparent), inset 0 -3px 6px #0006, 0 4px 10px #0009; }
+.zone-status { color: var(--ink); font-size: 15px; flex: 0 1 auto; }
+.zone-status:empty { display: none; }
+.zone.small .zone-head { min-height: 36px; margin: 0 6px 7px; padding: 2px 10px; gap: 8px; }
+.zone.small .bar-name { font-size: 14px; padding: 2px 9px 2px 6px; }
+.zone.small .zone-score { font-size: 21px; min-width: 32px; }
+.zone.hud-side .zone-inner { flex-direction: row-reverse; padding-right: var(--hudr); }
+.zone.hud-side .zone-head { flex: none; width: calc(var(--hud) - 12px); margin: 0 0 0 12px; padding: 10px 8px; flex-direction: column; gap: 8px; border-radius: 14px; max-width: none; }
+.zone.hud-side .zone-score { font-size: clamp(24px, calc(var(--hud) * .24), 40px); min-width: 0; text-align: center; line-height: 1; order: -1; }
+.zone.hud-side .bar-name { order: -2; }
+.zone.hud-side .zone-status { white-space: normal; overflow: visible; line-height: 1.15; font-size: 14px; overflow-wrap: anywhere; }
+.zone.finished .zone-body { filter: grayscale(.55) brightness(.75); }
+
+/* Freie Seiten */
+.free-panel { position: absolute; overflow: hidden; pointer-events: none; }
+.free-inner { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.free-inner .wordmark { width: auto; height: auto; max-width: 300px; max-height: 130px; min-width: 150px; filter: drop-shadow(0 4px 6px #0009); }
+.free-inner p { margin: 0; padding: 7px 18px; border-radius: 10px; font-size: 14px; font-weight: 700; text-align: center; color: var(--ink); text-shadow: var(--ink-sh); background: var(--plate); border: 2px solid var(--edge); box-shadow: 0 3px 8px #0008; }
+.free-inner p b { display: block; font-size: 17px; }
+
+/* ---------- Knöpfe ---------- */
+.bar-btn, .zone-btn, .rc-bonus { color: var(--btnink); background: linear-gradient(180deg, var(--btn1), var(--btn2)); border: 2px solid color-mix(in srgb, var(--btn2) 55%, #000); border-radius: 10px; font-weight: 800; text-shadow: none;
+  box-shadow: inset 0 2px 0 #ffffff90, inset 0 -3px 3px #0003, 0 2px 4px #0008; transition: transform .07s; }
+.bar-btn:active, .zone-btn:active { transform: translateY(2px) scale(.98); }
+.bar-btn.go { color: #fff; text-shadow: 0 1px 2px #0009; background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 70%, #fff), var(--pc) 48%, var(--pcd)); border-color: #fff; }
+.bar-btn:disabled { opacity: .45; filter: saturate(.4); }
+.glowskin .bar-btn, .glowskin .zone-btn { border-color: var(--neon); box-shadow: 0 0 8px var(--neon), inset 0 0 8px color-mix(in srgb, var(--neon) 50%, transparent); }
+.exit-btn { left: var(--exx, 8px); top: var(--exy, 8px); width: 40px; height: 40px; border-radius: 50%; font-size: 17px; color: #fff; text-shadow: 0 1px 2px #000; background: radial-gradient(circle at 38% 28%, #ff9a8a, #d8202c 45%, #7a0a14); border: 3px solid #fff; box-shadow: 0 3px 7px #000a, inset 0 -3px 5px #0005; }
+.exit-btn.mid { left: calc(50% - 20px); top: calc(50% - 20px); }
+
+/* ---------- Zeit ---------- */
+.timer-bar { width: var(--tw, 420px); margin-left: calc(var(--tw, 420px) / -2); height: 12px; margin-top: -6px; background: linear-gradient(180deg, #05060a, #2a2d38); border: 2px solid #e9edf5; box-shadow: 0 2px 6px #000a; }
+.timer-fill { border-radius: 9px; background: linear-gradient(180deg, #fff9 0 30%, transparent 45%), linear-gradient(90deg, #ff4a2a, #ffc81c 35%, #4ad03a); }
+.timer-bar.low .timer-fill { background: linear-gradient(180deg, #fff9 0 30%, transparent 45%), #f0202a; }
+.stage.solo .timer-bar { top: 10px; }
+
+/* ---------- Meldungen ---------- */
+.toast > div { color: var(--ink, #fff); text-shadow: var(--ink-sh); background: var(--plate); border: 3px solid var(--edge); border-radius: 16px; font-size: 24px; box-shadow: 0 0 0 2px #ffffffa0, 0 10px 30px #000c; max-width: 86vw; text-align: center; }
+.overlay { background: #04050ca8; backdrop-filter: blur(3px); }
+.result-panel { color: #fff; border-radius: 20px; border: 4px solid #ffd76a; background: radial-gradient(120% 130% at 50% 0, #4a5cf0, #2a1f9a 55%, #1a0f5c); box-shadow: 0 0 0 3px #5a2c04, 0 0 0 5px #ffe9a8, 0 18px 50px #000c, inset 0 0 40px #0006; }
+.result-title { font-family: 'Lilita One', inherit; font-weight: 400; color: #ffe14a; text-shadow: 0 2px 0 #7a3a00, 0 4px 8px #0008; letter-spacing: .3px; }
+.result-note { color: #d5dcff; }
+.result-list li { background: #0003; margin: 4px 0; border: 1px solid #ffffff20; }
+.result-list li.win { background: linear-gradient(90deg, color-mix(in srgb, var(--pc) 75%, transparent), color-mix(in srgb, var(--pc) 20%, transparent)); border-color: #ffe14a; }
+.btn { color: #2a1a5c; background: linear-gradient(180deg, #ffffff, #c4cdf5); border: 2px solid #ffffff; border-radius: 14px; box-shadow: inset 0 -4px 4px #0002, 0 3px 6px #0007; font-weight: 800; }
+.btn.primary { color: #5a2600; background: linear-gradient(180deg, #fff27a, #ffb01c 60%, #f08a0c); border-color: #fff6c0; box-shadow: inset 0 -4px 4px #0002, 0 3px 6px #0007; }
+
+/* ================= Karten ================= */
+.card { border-radius: 7%/5%; background: #fdfcf8 center / 100% 100% no-repeat; box-shadow: 0 0 0 1px #0006, 1px 2px 4px #0009; }
+.card.back { background: var(--cb) center / 100% 100% no-repeat; box-shadow: 0 0 0 1px #0006, 1px 2px 4px #0009; }
+.card.slot { background: #00000038; box-shadow: inset 0 0 0 2px #ffffff70, inset 0 2px 10px #0008; color: #ffffff90; }
+.card.sel { box-shadow: 0 0 0 3px #ffe14a, 0 0 20px 3px #ffd000; }
+.card.win { box-shadow: 0 0 0 3px #ffe14a, 0 0 18px 2px #ffd000; }
+.card.dim { filter: brightness(.62); }
+.hand .card + .card { box-shadow: 0 0 0 1px #0006, -2px 0 5px #0007; }
+.solo-label { color: #fff; text-shadow: 0 1px 3px #000, 0 0 6px #000; font-weight: 800; }
+.solo-hud { color: #fff; text-shadow: 0 1px 2px #000, 0 0 6px #000c; }
+
+/* ================= Würfel ================= */
+.die { border-radius: 20%; background: radial-gradient(circle at 30% 22%, #ffffffd0 0, transparent 42%), linear-gradient(150deg, color-mix(in srgb, var(--dc) 88%, #fff), var(--dc) 55%, color-mix(in srgb, var(--dc) 74%, #000));
+  box-shadow: inset 0 0 0 1px #ffffff80, inset -2px -3px 5px #0004, 0 3px 6px #0009; }
+.die-pips .pip::after { width: 72%; height: 72%; background: radial-gradient(circle at 40% 30%, #4a4a52, #0a0a0e 70%); box-shadow: 0 1px 0 #ffffff90, inset 0 1px 2px #000; }
+.die.held { transform: translateY(-6%); box-shadow: 0 0 0 4px #ffe14a, 0 0 20px 4px #ffc400, inset -2px -3px 5px #0004; }
+
+/* ================= Raster ================= */
+.gview::before { content: ''; position: absolute; inset: calc(var(--cs) * -.2); border-radius: var(--fr, 12px); background: var(--frame, linear-gradient(160deg, #fff6, #0006)); box-shadow: 0 6px 20px #000a, inset 0 2px 2px #fff9, inset 0 -3px 5px #0008, 0 0 0 1px #0008; }
+.gview-bg { border-radius: calc(var(--fr, 12px) * .6); background: var(--ground, rgba(8, 12, 30, .78)); box-shadow: inset 0 3px 12px #000c, 0 0 0 1px #0007; overflow: hidden; }
+.gcell { box-shadow: inset 0 0 0 1px #ffffff14; }
+.gem { width: 90%; height: 90%; background: center / contain no-repeat; clip-path: none !important; }
+.gtile.sel .gem { filter: brightness(1.18) drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px #ffe14a); }
+.gtile .special { font-size: 1.1em; }
+.marble { width: 90%; height: 90%; background: radial-gradient(circle at 34% 26%, #fff 0 6%, #fff9 14%, transparent 34%), radial-gradient(circle at 62% 78%, color-mix(in srgb, var(--g) 40%, #fff) 0, transparent 40%), radial-gradient(circle at 45% 40%, var(--g) 30%, color-mix(in srgb, var(--g) 45%, #000)); box-shadow: 0 3px 5px #0009; }
