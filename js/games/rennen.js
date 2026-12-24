@@ -95,9 +95,9 @@
     rules: [
       'Wählt eine Strecke. Nach dem Countdown fährt dein Auto von selbst Gas.',
       'Halte ◀ oder ▶ zum Lenken, 🛑 bremst für enge Kurven.',
-      'Neben der Straße wirst du langsamer. Autos schubsen sich gegenseitig.',
-      'Nach 3 Runden zählt die Reihenfolge im Ziel.',
-      'Allein fährst du gegen die Uhr.',
+      'Neben der Straße wirst du langsamer. Autos schubsen sich gegenseitig. Über die leuchtenden Pfeile bekommst du einen Turbo.',
+      'Nach 3 Runden gibt es Punkte: 500 für den ersten Platz, 300, 200 und 100 für die nächsten. Dazu kommt ein Bonus für eine schnelle Zeit.',
+      'Über mehrere Rennen werden die Punkte zusammengezählt. Allein fährst du gegen die Uhr.',
     ],
 
     start(ctx) {
@@ -105,13 +105,15 @@
       const ar = Arena.canvas(ctx.center, ctx, H, W);
       const keys = Arena.keys(ctx);
       const KEYS = [['ArrowLeft', 'ArrowRight', 'ArrowDown'], ['KeyA', 'KeyD', 'KeyS']];
+      let pads = [];
+      const marks = []; // Reifenspuren
       let track = null, line = null, N = 0, phase = 'pick', count = 3, time = 0, finishT = null, done = false;
       const finished = [];
 
       const cars = ctx.players.map((p, pi) => {
         const L = Arena.barBtn(ctx, pi, '◀', 'turn'), B = Arena.barBtn(ctx, pi, '🛑', 'turn'), R = Arena.barBtn(ctx, pi, '▶', 'turn');
         if (p.cpu) [L, B, R].forEach((b) => { b.el.disabled = true; });
-        return { pi, L, B, R, cpu: p.cpu, color: p.color, x: 0, y: 0, a: 0, v: 0, idx: 0, lap: 0, prog: 0, half: false, done: false, t: 0, skill: 0.9 + ctx.rng() * 0.1 };
+        return { pi, L, B, R, cpu: p.cpu, color: p.color, x: 0, y: 0, a: 0, v: 0, boost: 0, slip: 0, idx: 0, lap: 0, prog: 0, half: false, done: false, t: 0, skill: 0.9 + ctx.rng() * 0.1 };
       });
 
       // Streckenwahl
@@ -148,6 +150,12 @@
           c.y = p0[1] - Math.sin(a) * back + Math.cos(a) * side;
           c.a = a; c.idx = N - back; c.lap = 0; c.prog = -back;
         });
+        // Turbofelder auf geraden Stücken
+        pads = [];
+        const bend = (i) => { const a0 = Math.atan2(line[(i + 4) % N][1] - line[i][1], line[(i + 4) % N][0] - line[i][0]), a1 = Math.atan2(line[(i + 26) % N][1] - line[(i + 20) % N][1], line[(i + 26) % N][0] - line[(i + 20) % N][0]); return Math.abs(V.angDiff(a0, a1)); };
+        const straight = Array.from({ length: N }, (_, i) => i).filter((i) => i > 30 && i < N - 20).sort((x, y) => bend(x) - bend(y));
+        straight.forEach((i) => { if (pads.length < 3 && pads.every((p) => Math.abs(p.i - i) > N / 5)) { const q = line[(i + 3) % N], p = line[i], w = Math.atan2(q[1] - p[1], q[0] - p[0]), side = (pads.length % 3 - 1) * 2.4; pads.push({ i, a: w, x: p[0] - Math.sin(w) * side, y: p[1] + Math.cos(w) * side }); } });
+        marks.length = 0;
         phase = 'count'; count = 3;
         ctx.players.forEach((_, k) => { ctx.setScore(k, '0/' + LAPS); ctx.setStatus(k, track.name); });
       }
@@ -196,6 +204,7 @@
             c.done = true; c.t = time;
             finished.push(c.pi);
             ctx.sound('win');
+            ar.spark(c.x, c.y, { n: 30, kind: 'paper', colors: [c.color, '#ffffff', '#ffd21c'], speed: 420, size: 9, life: 1.1 });
             ctx.setStatus(c.pi, 'Ziel! Platz ' + finished.length + ' · ' + time.toFixed(1) + ' s');
             if (finishT == null) finishT = time;
             return;
@@ -205,14 +214,22 @@
         }
         const onRoad = off < TW / 2;
         const ctl = control(c);
-        const vmax = (onRoad ? 46 : 17) * (c.cpu ? c.skill : 1);
+        c.boost = Math.max(0, c.boost - dt);
+        if (pads.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < 3.4) && c.boost < 0.8) {
+          c.boost = 1.1; c.v = Math.max(c.v, 40) + 14; ctx.sound('good');
+          ar.spark(c.x, c.y, { n: 14, colors: ['#5af0ff', '#ffffff', c.color], speed: 260, size: 5, gravity: [0, 0], life: 0.45 });
+        }
+        const vmax = (onRoad ? c.boost > 0 ? 62 : 46 : 17) * (c.cpu ? c.skill : 1);
         if (ctl.brake) c.v -= 60 * dt;
         else if (c.v < vmax) c.v += 26 * dt;
         if (c.v > vmax) c.v -= (onRoad ? 30 : 70) * dt;
         c.v = Math.max(0, c.v);
         const grip = V.clamp(c.v / 12, 0, 1);
         c.a += ctl.turn * 2.5 * grip * dt;
-        c.x += Math.cos(c.a) * c.v * dt; c.y += Math.sin(c.a) * c.v * dt;
+        // Fliehkraft: in schnellen Kurven rutscht das Auto etwas nach außen
+        c.slip += (-ctl.turn * c.v * 0.13 - c.slip) * Math.min(1, dt * 5);
+        c.x += (Math.cos(c.a) * c.v - Math.sin(c.a) * c.slip) * dt; c.y += (Math.sin(c.a) * c.v + Math.cos(c.a) * c.slip) * dt;
+        if ((Math.abs(c.slip) > 3.6 || (ctl.brake && c.v > 12)) && onRoad) { marks.push([c.x, c.y, c.a]); if (marks.length > 500) marks.shift(); }
         c.x = V.clamp(c.x, 2, W - 2); c.y = V.clamp(c.y, 2, H - 2);
       }
 
@@ -221,6 +238,15 @@
         ar.begin();
         if (!track) return;
         bg();
+        const now = performance.now() / 1000;
+        g.fillStyle = 'rgba(10,10,14,.32)';
+        marks.forEach(([x, y, a]) => { const s = Math.sin(a), k = Math.cos(a); [-1, 1].forEach((q) => { g.save(); g.translate(x - k * 1.8 - s * q, y - s * 1.8 + k * q); g.rotate(a); g.fillRect(-0.6, -0.26, 1.2, 0.52); g.restore(); }); });
+        pads.forEach((p) => {
+          g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+          g.fillStyle = 'rgba(6,20,44,.75)'; g.beginPath(); g.roundRect(-4, -2.7, 8, 5.4, 0.9); g.fill();
+          for (let k = 0; k < 3; k++) { const on = Math.floor(now * 6) % 3 === k; g.strokeStyle = on ? '#e8ffff' : '#22c4f0'; g.lineWidth = on ? 1 : 0.75; g.lineCap = 'round'; g.lineJoin = 'round'; const x = -2.6 + k * 2.4; g.beginPath(); g.moveTo(x, -1.7); g.lineTo(x + 1.5, 0); g.lineTo(x, 1.7); g.stroke(); }
+          g.restore();
+        });
         cars.forEach((c) => {
           const dust = c.v > 8 && nearest(c)[1] > TW / 2;
           if (dust) { g.fillStyle = 'rgba(200,170,120,.35)'; for (let k = 0; k < 4; k++) { Paint.circle(g, c.x - Math.cos(c.a) * (2.5 + k) + (Math.random() - 0.5) * 2, c.y - Math.sin(c.a) * (2.5 + k) + (Math.random() - 0.5) * 2, 0.8 + k * 0.3); g.fill(); } }
@@ -239,10 +265,13 @@
         done = true;
         const order = finished.slice();
         cars.filter((c) => !c.done).sort((a, b) => b.prog - a.prog).forEach((c) => order.push(c.pi));
-        const sc = ctx.players.map((_, pi) => n - order.indexOf(pi));
-        const note = n === 1 ? 'Deine Zeit: ' + (cars[0].done ? cars[0].t.toFixed(1) + ' Sekunden' : '—') + ' auf ' + track.name
-          : 'Zieleinlauf: ' + order.map((pi, k) => (k + 1) + '. ' + ctx.players[pi].name).join(', ');
-        ctx.finish({ scores: n === 1 ? [cars[0].done ? Math.round(cars[0].t * 10) / 10 : 0] : sc, winners: [order[0]], unit: n === 1 ? 'Sekunden' : 'Punkte', note });
+        // Platzpunkte plus Zeitbonus: 10 Punkte je Sekunde unter der Richtzeit der Strecke
+        const par = N * LAPS / 24;
+        const bonus = (c) => (c.done ? Math.max(0, Math.round((par - c.t) * 10)) : 0);
+        const sc = cars.map((c, pi) => (c.done ? [500, 300, 200, 100][order.indexOf(pi)] : 50) + bonus(c));
+        const note = n === 1 ? (cars[0].done ? 'Deine Zeit: ' + cars[0].t.toFixed(1) + ' Sekunden auf ' + track.name + ', Zeitbonus ' + bonus(cars[0]) : 'Nicht im Ziel angekommen.')
+          : 'Zieleinlauf: ' + order.map((pi, k) => (k + 1) + '. ' + ctx.players[pi].name + (cars[pi].done ? ' (' + cars[pi].t.toFixed(1) + ' s)' : '')).join(', ');
+        ctx.finish({ scores: sc, winners: [order[0]], unit: 'Punkte', note });
       }
 
       ctx.loop((dt) => {

@@ -72,6 +72,8 @@
               checkEnd();
             },
             tap(node, fn) { ctx.tap(node, (e) => { if (!st.finished) fn(e); }); },
+            // Neu zeichnen mit gleitenden Karten; o.gone lässt entfernte Karten abheben.
+            paint(nodes, o) { const go = () => board.replaceChildren(...nodes); if (window.Fx) Fx.flip(board, go, o); else go(); },
             rerender() { const w = board.clientWidth, h = board.clientHeight; if (w && h) st.game.render(w, h); },
           };
           const doneBtn = el('button.zone-btn', { text: def.doneLabel || 'Fertig', 'data-action': 'done' });

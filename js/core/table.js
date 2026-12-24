@@ -141,6 +141,11 @@
       rng: U.rng(seed),
       /** Runde (ab 1) und Rundenzahl dieser Serie, Punkte aus den Runden davor. */
       round: series.round, rounds: series.n, totals: series.totals.slice(),
+      /** Wer beginnt: in der ersten Runde ausgelost, danach reihum. */
+      starter() {
+        if (series.first == null) series.first = Math.floor(Math.random() * players.length);
+        return (series.first + series.round - 1) % players.length;
+      },
       sound(name) {
         U.sound(name);
         if (over) return;

@@ -83,7 +83,7 @@
       const cells = Array.from({ length: 9 }, () => [-1, -1, -1]);
       const stocks = ctx.players.map(() => [3, 3, 3]);
       const selected = ctx.players.map(() => 2);
-      let turn = ctx.rng.int(n);
+      let turn = ctx.starter();
       let busy = false;
 
       const board = el('div.rd-board');
@@ -144,9 +144,11 @@
         ctx.sound('drop');
         const win = findWin(cells, turn);
         renderCell(i, null);
+        ctx.fx.bump(cellEls[i]);
         renderPickers();
         if (win) {
-          win.forEach(([wi]) => renderCell(wi, win));
+          const who = turn;
+          win.forEach(([wi], k) => { renderCell(wi, win); setTimeout(() => ctx.fx.burst(cellEls[wi], { n: 18, kind: 'star', colors: [ctx.players[who].color, '#ffffff', '#ffd21c'], speed: 300, size: 8, ring: 60 }), 150 + k * 110); });
           ctx.setActive(null);
           ctx.finish({ winners: [turn] });
           return;

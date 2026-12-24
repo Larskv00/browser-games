@@ -156,7 +156,7 @@
           if (v && !seen.has(ri + ',' + c)) {
             const [x, y] = pos(s, ri, c);
             s.pop.push({ x, y, v, t: 0.6, fall: true });
-            s.score += v; rw[c] = 0;
+            s.score += v; rw[c] = 0; s.fell = (s.fell || 0) + v;
           }
         }));
       }
@@ -175,14 +175,20 @@
           if (nv >= 2048) {
             neighbors(s, row, c).forEach(([rr, cc]) => { if (val(s, rr, cc)) { s.score += val(s, rr, cc); s.grid[rr][cc] = 0; } });
             ctx.toast('2048! 💥', 1200);
+            { const [hx, hy] = pos(s, row, c); fs[s.pi].ar.spark(hx, hy, { n: 60, kind: 'star', speed: 620, size: 11, glow: 160, ring: 120, life: 1 }); }
             break;
           }
           s.grid[row][c] = nv;
+          s.hot = { row, c, t: 0.35 };
+          const [hx, hy] = pos(s, row, c);
+          fs[s.pi].ar.spark(hx, hy, { n: 6 + cl.length * 4, colors: [colOf(nv), '#ffffff'], speed: 220 + guard * 60, size: 5, glow: 24 + guard * 10, life: 0.5 });
+          if (guard) fs[s.pi].ar.pop(hx, hy, 'Kette ×' + (guard + 1), { size: 26, color: '#ffe14a' });
         }
         dropFloating(s);
+        if (s.fell) { fs[s.pi].ar.pop(BWD / 2, BHT * 0.55, '+' + s.fell, { size: 34, color: '#ffe14a' }); s.fell = 0; }
         while (s.grid.length && s.grid[s.grid.length - 1].every((x) => !x)) s.grid.pop();
         s.shots++;
-        if (s.shots % 5 === 0) newRow(s);
+        if (s.shots % 5 === 0) { newRow(s); s.slide = RH; }
         if (s.grid.length > ROWS - 1) {
           s.alive = false;
           ctx.sound('bad');
@@ -258,7 +264,13 @@
         const g = f.ar.g;
         f.ar.begin();
         f.bg();
-        s.grid.forEach((rw, ri) => rw.forEach((v, c) => { if (v) { const [x, y] = pos(s, ri, c); drawBall(g, x, y, BR * 0.96, v); } }));
+        g.save(); g.beginPath(); g.rect(-2, -1, BWD + 4, BHT + 2); g.clip();
+        s.grid.forEach((rw, ri) => rw.forEach((v, c) => {
+          if (!v) return;
+          const [x, y] = pos(s, ri, c), h = s.hot && s.hot.row === ri && s.hot.c === c ? Math.sin(s.hot.t / 0.35 * Math.PI) * 0.28 : 0;
+          drawBall(g, x, y - (s.slide || 0), BR * (0.96 + h), v);
+        }));
+        g.restore();
         s.pop.forEach((p) => drawBall(g, p.x, p.y, BR * (p.fall ? 0.9 : 1 + (0.3 - p.t)), p.v, Math.max(0, p.t / (p.fall ? 0.6 : 0.3))));
         const sx = BWD / 2, sy = BHT - 8;
         if (f.aim && s.alive) {
@@ -293,7 +305,9 @@
               else if (s.ball.y > BHT + 10) s.ball = null;
             }
           }
-          s.pop = s.pop.filter((p) => { p.t -= dt; if (p.fall) p.y += 60 * dt; return p.t > 0; });
+          if (s.slide) s.slide = Math.max(0, s.slide - 40 * dt);
+          if (s.hot && (s.hot.t -= dt) <= 0) s.hot = null;
+          s.pop = s.pop.filter((p) => { p.t -= dt; if (p.fall) { p.vy = (p.vy || 0) + 260 * dt; p.y += p.vy * dt; } return p.t > 0; });
           draw(s, fs[i]);
         });
         if (n === 1 && !st[0].alive) return;
@@ -317,7 +331,7 @@
     description: 'Schieß Zahlenkugeln auf eine kreisende Masse. Drei gleiche verschmelzen.',
     rules: [
       'In der Mitte dreht sich ein Kern, an dem Zahlenkugeln kleben.',
-      'Zieh in deinem Feld, um zu zielen, und lass los: deine Kugel bleibt dort kleben, wo sie trifft.',
+      'Zieh in deinem Feld, um zu zielen, und lass los: deine Kugel bleibt dort kleben, wo sie trifft. Ein Treffer an der Seite dreht die ganze Masse an.',
       'Berühren sich 3 oder mehr gleiche Zahlen, verschmelzen sie zu einer doppelten Zahl. Ketten sind möglich.',
       'Kugeln ohne Verbindung zum Kern fliegen weg und bringen Punkte.',
       'Ragt die Masse über den gestrichelten Kreis, ist dein Spiel vorbei. Nach 4 Minuten gewinnt die höchste Punktzahl.',
@@ -326,7 +340,7 @@
     start(ctx) {
       const n = ctx.players.length;
       const st = ctx.players.map((p, pi) => {
-        const s = { pi, balls: [], rot: 0, spin: 0.35, score: 0, cur: 2, next: 2, ball: null, alive: true, pop: [], cpuT: 2 + pi * 0.4, rng: U.rng(ctx.seed + 5), shots: 0 };
+        const s = { pi, balls: [], rot: 0, spin: 0.35, base: 0.35, score: 0, cur: 2, next: 2, ball: null, alive: true, pop: [], cpuT: 2 + pi * 0.4, rng: U.rng(ctx.seed + 5), shots: 0 };
         // Startmasse
         for (let k = 0; k < 8; k++) {
           const a = k / 8 * Math.PI * 2;
@@ -362,6 +376,7 @@
           nb.v = nv;
           s.score += nv;
           ctx.sound('good');
+          { const [hx, hy] = xy(s, nb); fs[s.pi].ar.spark(hx, hy, { n: 8 + grp.length * 4, colors: [colOf(nv), '#ffffff'], speed: 240 + guard * 60, size: 5, glow: 30 + guard * 12, gravity: [0, 0], life: 0.5 }); if (guard) fs[s.pi].ar.pop(hx, hy, 'Kette ×' + (guard + 1), { size: 26, color: '#ffe14a' }); }
           if (nv >= 2048) {
             touching(s, nb).forEach((o) => { s.score += o.v; });
             const gone = new Set([nb, ...touching(s, nb)]);
@@ -371,15 +386,17 @@
           }
         }
         const ok = attachedToCore(s);
+        let away = 0;
         s.balls = s.balls.filter((o) => {
           if (ok.has(o)) return true;
           const [x, y] = xy(s, o);
           s.pop.push({ x, y, v: o.v, t: 0.7, vx: (x - CX) * 2, vy: (y - CY) * 2 });
-          s.score += o.v;
+          s.score += o.v; away += o.v;
           return false;
         });
+        if (away) fs[s.pi].ar.pop(CX, CY, '+' + away, { size: 36, color: '#ffe14a' });
         s.shots++;
-        if (s.shots % 5 === 0) s.spin = (0.3 + Math.min(0.5, s.shots * 0.006)) * (s.rng() < 0.5 ? -1 : 1);
+        if (s.shots % 5 === 0) s.base = (0.3 + Math.min(0.5, s.shots * 0.006)) * (s.rng() < 0.5 ? -1 : 1);
         if (s.balls.some((o) => o.d > LIMIT - R)) {
           s.alive = false;
           ctx.sound('bad');
@@ -478,12 +495,16 @@
         st.forEach((s, i) => {
           if (s.alive) {
             s.rot += s.spin * dt;
+            s.spin += (s.base - s.spin) * Math.min(1, dt * 0.9);
             if (fs[i].cpu) cpu(s, dt);
             if (s.ball) {
               const res = fly(s, s.ball, dt);
               if (res === 'out') s.ball = null;
               else if (res) {
                 const nb = { a: res.a, d: res.d, v: s.ball.v };
+                // Schwung: ein Treffer an der Seite dreht die ganze Masse an, die schwere Masse träger als die leichte
+                const push = ((s.ball.x - CX) * s.ball.vy - (s.ball.y - CY) * s.ball.vx) / 150 / LIMIT;
+                s.spin = V.clamp(s.spin + push * 26 / (8 + s.balls.length), -2.6, 2.6);
                 s.ball = null;
                 s.balls.push(nb);
                 resolve(s, nb);

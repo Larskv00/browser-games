@@ -180,7 +180,7 @@
 
     start(ctx) {
       let st = initial();
-      let turn = ctx.rng() < 0.5 ? 0 : 1;
+      let turn = ctx.starter();
       let phase = 'start'; // start | offer | move | confirm | wait
       let dice = [], rest = [], used = [], snapshot = null, sel = null, firsts = [];
       let cube = 1, cubeOwner = -1, busy = false;
@@ -283,9 +283,25 @@
         if (!opts.length) { ctx.sound('bad'); return; }
         play(opts[0]);
       }
+      /** Lage des obersten Steins von p auf Punkt q (eigene Sicht), 25 = Bar, 0 = Ablage. */
+      function topPos(state, p, q) {
+        if (q === 25) { const k = Math.max(0, state.bar[p] - 1); return [BARX, p === 0 ? 8.5 - k * 1.2 : H - 8.5 + k * 1.2]; }
+        if (q === 0) { const k = Math.max(0, state.off[p] - 1); return [29.8, p === 0 ? H - 1 - k * 0.68 : 1 + k * 0.68]; }
+        const a = own(p, q), n = Math.max(1, Math.abs(state.pts[a])), { col, top } = place(a), step = n > 5 ? 8.6 / (n - 1) : 1.86;
+        return [COLX(col), top ? 1.95 + (n - 1) * step : H - 1.95 - (n - 1) * step];
+      }
+      let glide = []; // laufende Bewegungen, damit ein erneutes Zeichnen sie nicht abbricht
       function play(m) {
         const mm = { from: m.from, to: m.to, die: m.die };
+        const before = st, who = turn;
         st = applyStep(st, turn, mm);
+        const now = performance.now();
+        glide = [{ key: who + ':' + m.to, a: topPos(before, who, m.from), b: topPos(st, who, m.to), t: now, d: 300 }];
+        if (mm.hit) {
+          const hitAt = topPos(before, 1 - who, 25 - m.to);
+          glide.push({ key: (1 - who) + ':25', a: hitAt, b: topPos(st, 1 - who, 25), t: now + 180, d: 420 });
+          ctx.after(200, () => ctx.fx.burst(pointG[own(who, m.to)], { n: 20, kind: 'shard', colors: [ctx.players[1 - who].color, '#ffffff'], speed: 300, size: 7 }));
+        }
         const i = rest.indexOf(m.die);
         rest.splice(i, 1);
         lastMoved.add(m.to);
@@ -378,6 +394,7 @@
       }
       function render(fresh) {
         layer.replaceChildren();
+        const tops = {};
         const mineHuman = !ctx.players[turn].cpu && phase === 'move';
         const srcSet = new Set(mineHuman ? firsts.map((m) => m.from) : []);
         const tgtSet = new Set(sel != null && (mineHuman || ctx.players[turn].cpu) ? firsts.filter((m) => m.from === sel).map((m) => m.to) : []);
@@ -395,14 +412,15 @@
           for (let k = 0; k < n; k++) {
             const y = top ? 1.95 + k * step : H - 1.95 - k * step;
             const isTop = k === n - 1;
-            layer.appendChild(checker(x, y, p, isTop && lastMoved.has(own(p, a)) && p === turn ? ' moved' : ''));
+            const node = layer.appendChild(checker(x, y, p, isTop && lastMoved.has(own(p, a)) && p === turn ? ' moved' : ''));
+            if (isTop) tops[p + ':' + own(p, a)] = node;
           }
         }
         // Bar
         for (let p = 0; p < 2; p++) {
           for (let k = 0; k < st.bar[p]; k++) {
             const y = p === 0 ? 8.5 - k * 1.2 : H - 8.5 + k * 1.2;
-            layer.appendChild(checker(BARX, y, p));
+            tops[p + ':25'] = layer.appendChild(checker(BARX, y, p));
           }
         }
         const barHit = s('rect', { x: 13, y: 0, width: 2, height: H, class: 'bg-barhit' + (srcSet.has(25) ? ' src' : '') + (sel === 25 && phase === 'move' ? ' sel' : '') });
@@ -415,6 +433,16 @@
           }
         }
         tray.classList.toggle('tgt', tgtSet.has(0));
+        const nowT = performance.now();
+        if (!Fx.calm()) glide.filter((g) => nowT < g.t + g.d).forEach((g) => {
+          const [x0, y0] = g.a, [x1, y1] = g.b, at = (x, y, k) => 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
+          let node = tops[g.key];
+          if (!node && g.key.endsWith(':0')) { node = checker(x1, y1, +g.key[0]); layer.appendChild(node); node.animate([{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: g.d, fill: 'forwards' }); }
+          if (!node) return;
+          layer.appendChild(node);
+          const an = node.animate([{ transform: at(x0, y0, 1) }, { transform: at((x0 + x1) / 2, (y0 + y1) / 2, 1.22), offset: 0.5 }, { transform: at(x1, y1, 1) }], { duration: g.d, easing: 'ease-in-out', delay: Math.max(0, g.t - nowT), fill: 'backwards' });
+          if (nowT > g.t) an.currentTime = nowT - g.t;
+        });
         // Verdopplungswürfel
         const cy = cubeOwner === 0 ? H - 3 : cubeOwner === 1 ? 3 : H / 2;
         layer.appendChild(s('g', { class: 'bg-cube', transform: 'translate(' + BARX + ' ' + cy + ')' },

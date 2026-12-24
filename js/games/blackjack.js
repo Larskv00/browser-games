@@ -192,6 +192,7 @@
     rules: [
       'Alle starten mit 300 Chips und zahlen pro Runde 20 in den Topf.',
       'Erst wird reihum gesetzt: mitgehen, um 20 erhöhen oder aussteigen.',
+      'Deine Karten liegen verdeckt. Tippe deine Hand an, um sie anzusehen, und noch einmal, um sie zu verdecken.',
       'Dann ziehen alle gleichzeitig Karten. Wer am nächsten an 21 ist, ohne darüber zu gehen, gewinnt den Topf.',
       'Wer keine Chips mehr hat, scheidet aus. Nach 10 Runden oder wenn nur noch einer übrig ist, ist Schluss.',
     ],
@@ -201,12 +202,16 @@
       const chips = ctx.players.map(() => 300);
       let round = 0, pot = 0, deck, hands = [], state = [], paid = [], need = 0, turn = 0, raises = [], acted = [], phase = 'bet';
 
+      // Eigene Karten liegen verdeckt, bis man die Hand antippt. Allein gegen Computer sind sie immer offen.
+      const open = ctx.players.map(() => false), alone = ctx.players.filter((p) => !p.cpu).length === 1;
+
       const potEl = el('div.bj-pot');
       const info = el('div.bj-info');
       ctx.center.appendChild(el('div.bj-area', potEl, info));
 
       const ui = ctx.players.map((p, pi) => {
-        const box = el('div.hand');
+        const box = el('div.hand.peek');
+        ctx.tap(box, () => { if (!p.cpu && !alone && phase !== 'show') { open[pi] = !open[pi]; ctx.sound('flap'); render(); } });
         const call = el('button.bar-btn.go', { text: 'Mitgehen' });
         const raise = el('button.bar-btn', { text: '+20' });
         const fold = el('button.bar-btn', { text: 'Aussteigen' });
@@ -217,7 +222,7 @@
         ctx.tap(raise, () => { if (phase === 'bet' && turn === pi && mine()) betAct(pi, 'raise'); });
         ctx.tap(fold, () => { if (phase === 'bet' && turn === pi && mine()) betAct(pi, 'fold'); });
         ctx.tap(hit, () => { if (phase === 'draw' && state[pi] === 'play' && mine()) doHit(pi); });
-        ctx.tap(stand, () => { if (phase === 'draw' && state[pi] === 'play' && mine()) { state[pi] = 'done'; render(); check(); } });
+        ctx.tap(stand, () => { if (phase === 'draw' && state[pi] === 'play' && mine()) { state[pi] = 'done'; open[pi] = false; render(); check(); } });
         ctx.bars[pi].controls.append(box, call, raise, fold, hit, stand);
         return { box, call, raise, fold, hit, stand };
       });
@@ -227,6 +232,7 @@
 
       function startRound() {
         round++;
+        open.fill(false);
         deck = C.deck(ctx.rng);
         state = ctx.players.map((_, i) => (chips[i] > 0 ? 'bet' : 'out'));
         hands = ctx.players.map((_, i) => (state[i] === 'out' ? [] : [draw(), draw()]));
@@ -246,6 +252,7 @@
         if (a === 'call') { pay(i, need - paid[i]); ctx.sound('tap'); }
         if (a === 'raise') { need += RAISE; raises[i]++; pay(i, need - paid[i]); ctx.sound('good'); acted = acted.map(() => false); }
         acted[i] = true;
+        open[i] = false;
         nextBetter(false);
       }
       function nextBetter(first) {
@@ -309,7 +316,7 @@
         ctx.setActive(phase === 'bet' ? turn : null);
         ctx.players.forEach((p, i) => {
           const u = ui[i];
-          const showUp = reveal || !p.cpu;
+          const showUp = reveal || (!p.cpu && (alone || open[i]));
           CardTable.showCards(u.box, hands[i] || [], { faceUp: showUp });
                     const betMine = phase === 'bet' && turn === i && !p.cpu;
           [u.call, u.raise, u.fold].forEach((b) => { b.hidden = phase !== 'bet'; b.disabled = !betMine; });

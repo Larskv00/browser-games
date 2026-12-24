@@ -109,6 +109,7 @@
 
       function scoreGoal(conceder) {
         ctx.sound('boom');
+        ar.spark(puck.x, puck.y, { n: 34, colors: [mallets[conceder].color, '#ffffff', '#ffe95a'], speed: 520, size: 8, glow: 120, ring: 90, gravity: [0, 0], life: 0.8 });
         const s = puck.last;
         if (s >= 0 && s !== conceder) {
           score[s]++;
@@ -124,12 +125,15 @@
         m.think = (m.think || 0) - dt;
         if (m.think > 0) return;
         m.think = 0.12 + ctx.rng() * 0.12;
+        // gezielt wird auf eine Ecke des Tors, nicht immer auf die Mitte
+        if (m.corner == null || ctx.rng() < 0.06) m.corner = (ctx.rng() - 0.5) * GOAL * 0.8;
         const [hx, hy] = home(m.side);
         const [cx, cy] = clampTo(m, puck.x, puck.y);
         const inZone = Math.hypot(cx - puck.x, cy - puck.y) < RP;
         if (inZone) {
           if (m.aimAt == null || m.aimAt === m.pi || ctx.rng() < 0.01) m.aimAt = mallets[(m.pi + 1 + Math.floor(ctx.rng() * (n - 1))) % n].pi;
-          const [gx, gy] = home(sides[m.aimAt]);
+          const ts = sides[m.aimAt], flat = ts === 'bottom' || ts === 'top';
+          let [gx, gy] = home(ts); if (flat) gx += m.corner; else gy += m.corner;
           const dx = gx - puck.x, dy = gy - puck.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
           const behind = (m.x - puck.x) * ux + (m.y - puck.y) * uy;
           if (behind > -RM * 0.5) {
@@ -141,14 +145,14 @@
           }
         } else {
           const dx = puck.x - hx, dy = puck.y - hy, l = Math.hypot(dx, dy) || 1;
-          const err = (ctx.rng() - 0.5) * 14;
+          const err = (ctx.rng() - 0.5) * 20;
           [m.tx, m.ty] = clampTo(m, hx + dx / l * 8 - dy / l * err, hy + dy / l * 8 + dx / l * err);
         }
       }
 
       function moveMallet(m, dt) {
         if (m.cpu) cpuThink(m, dt);
-        const max = m.cpu ? 80 : 400;
+        const max = m.cpu ? 92 : 400;
         let dx = m.tx - m.x, dy = m.ty - m.y;
         const d = Math.hypot(dx, dy), step = max * dt;
         if (d > step) { dx *= step / d; dy *= step / d; }
@@ -162,7 +166,10 @@
         const nx = dx / d, ny = dy / d;
         puck.x = m.x + nx * (RP + RM); puck.y = m.y + ny * (RP + RM);
         const rv = (puck.vx - m.vx) * nx + (puck.vy - m.vy) * ny;
-        if (rv < 0) { puck.vx -= 1.9 * rv * nx; puck.vy -= 1.9 * rv * ny; ctx.sound('tap'); }
+        if (rv < 0) {
+          puck.vx -= 1.92 * rv * nx; puck.vy -= 1.92 * rv * ny; ctx.sound('tap');
+          if (rv < -60) ar.spark(puck.x, puck.y, { n: 8, colors: [m.color, '#ffffff'], speed: 260, size: 4, gravity: [0, 0], life: 0.35 });
+        }
         puck.last = m.pi;
         const sp = Math.hypot(puck.vx, puck.vy);
         if (sp > 170) { puck.vx *= 170 / sp; puck.vy *= 170 / sp; }
@@ -302,7 +309,7 @@
       'Drück auf den Tisch und zieh vom weißen Ball weg, wie bei einer Schleuder. Je weiter, desto fester. Loslassen stößt.',
       'Die erste versenkte Kugel legt fest, wer Volle (1–7) und wer Halbe (9–15) spielt.',
       'Versenkst du eine eigene Kugel, bist du nochmal dran.',
-      'Foul (Weiße versenkt, nichts oder zuerst eine fremde Kugel getroffen): der Gegner ist dran.',
+      'Foul (Weiße versenkt, nichts oder zuerst eine fremde Kugel getroffen): der Gegner ist dran und darf die Weiße vorher mit dem Finger verschieben.',
       'Sind alle deine Kugeln weg, versenke die Schwarze 8 und du gewinnst. Fällt sie zu früh, verlierst du.',
     ],
 
@@ -322,7 +329,8 @@
       }
       const cue = balls[0];
       const POCKETS = [[0, 0], [BW / 2, -1], [BW, 0], [0, BH], [BW / 2, BH + 1], [BW, BH]];
-      let turn = 0, group = [null, null], moving = false, aim = null, shot = null, done = false;
+      let turn = ctx.starter(), group = [null, null], moving = false, aim = null, shot = null, done = false;
+      let opening = true, inHand = false, carry = false; // Anstoß, Lageverbesserung nach Foul
       const potted = [[], []];
 
       const groupOf = (num) => num === 0 ? 'cue' : num === 8 ? 'eight' : num < 8 ? 'solid' : 'stripe';
@@ -334,23 +342,30 @@
         ctx.players.forEach((p, pi) => {
           ctx.setScore(pi, potted[pi].length);
           const g = group[pi] ? GNAME[group[pi]] + ' · noch ' + left(pi) : 'offen';
-          ctx.setStatus(pi, (pi === turn ? '▶ Am Stoß · ' : '') + g);
+          ctx.setStatus(pi, (pi === turn ? inHand ? '▶ Weiße verschiebbar · ' : '▶ Am Stoß · ' : '') + g);
         });
       }
 
       function shoot(dx, dy) {
         if (moving || done) return;
         cue.vx = dx; cue.vy = dy;
-        moving = true;
+        moving = true; inHand = false;
         shot = { first: null, pots: [], foul: false };
         ctx.sound('tap');
       }
 
       dragger(ctx, ar, () => (moving || done || ctx.players[turn].cpu ? -1 : turn), (pi, x, y, start) => {
         x -= OX; y -= OY;
+        if (start) carry = inHand && Math.hypot(x - cue.x, y - cue.y) < BR * 2.4;
+        if (carry) {
+          const nx = V.clamp(x, BR, BW - BR), ny = V.clamp(y, BR, BH - BR);
+          if (!balls.some((b) => b !== cue && !b.in && Math.hypot(b.x - nx, b.y - ny) < BR * 2.05) && !POCKETS.some(([px, py]) => Math.hypot(px - nx, py - ny) < PR + BR)) { cue.x = nx; cue.y = ny; }
+          return;
+        }
         if (start) aim = { sx: x, sy: y, x, y };
         else if (aim) { aim.x = x; aim.y = y; }
       }, () => {
+        carry = false;
         if (!aim) return;
         const p = aimVec();
         aim = null;
@@ -365,6 +380,7 @@
         return { ux: dx / l, uy: dy / l, pow: Math.min(1, pull / 45) };
       }
 
+      let clack = 0;
       function physics(dt) {
         const sub = 8, h = dt / sub;
         for (let s = 0; s < sub; s++) {
@@ -377,7 +393,11 @@
               b.vx *= ns / sp; b.vy *= ns / sp;
             }
             for (const [px, py] of POCKETS) {
-              if (Math.hypot(b.x - px, b.y - py) < PR) { b.in = true; b.vx = b.vy = 0; if (shot) shot.pots.push(b.num); ctx.sound('drop'); return; }
+              if (Math.hypot(b.x - px, b.y - py) < PR) {
+                b.in = true; b.vx = b.vy = 0; if (shot) shot.pots.push(b.num); ctx.sound('drop');
+                ar.spark(px + OX, py + OY, { n: 14, colors: [BALLCOL[b.num > 8 ? b.num - 8 : b.num], '#ffe9a8'], speed: 240, size: 5, glow: 34, life: 0.5 });
+                return;
+              }
             }
             if (b.x < BR) { b.x = BR; b.vx = Math.abs(b.vx) * 0.8; }
             if (b.x > BW - BR) { b.x = BW - BR; b.vx = -Math.abs(b.vx) * 0.8; }
@@ -396,6 +416,7 @@
               a.x -= nx * ov / 2; a.y -= ny * ov / 2; b.x += nx * ov / 2; b.y += ny * ov / 2;
               const rv = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
               if (rv > 0) {
+                if (rv > 25 && performance.now() - clack > 70) { clack = performance.now(); ctx.sound('tap'); }
                 const imp = rv * 0.97;
                 a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
                 if (shot && shot.first == null && (a === cue || b === cue)) shot.first = (a === cue ? b : a).num;
@@ -433,6 +454,15 @@
           if (left(me) + (pots.filter((x) => groupOf(x) === group[me]).length) > 0 ? fg !== group[me] : fg !== 'eight') foul = true;
         }
         pots.forEach((x) => { if (x !== 8) { const owner = group[0] ? (groupOf(x) === group[0] ? 0 : 1) : me; potted[owner].push(x); } });
+        const first = opening; opening = false;
+        if (first && pots.includes(8)) {
+          // Schwarze beim Anstoß: kommt zurück auf den Fußpunkt
+          const b8 = balls.find((b) => b.num === 8);
+          b8.in = false; b8.x = 150; b8.y = BH / 2; b8.vx = b8.vy = 0;
+          while (balls.some((b) => b !== b8 && !b.in && Math.hypot(b.x - b8.x, b.y - b8.y) < BR * 2.05) && b8.x < BW - BR) b8.x += 1;
+          pots.splice(pots.indexOf(8), 1);
+          ctx.toast('Die Schwarze kommt zurück auf den Tisch', 1500);
+        }
         if (pots.includes(8)) {
           const cleared = group[me] && balls.filter((b) => !b.in && groupOf(b.num) === group[me]).length === 0;
           if (cleared && !foul) end(me, ctx.players[me].name + ' versenkt die Schwarze!');
@@ -446,7 +476,7 @@
         }
         if (s.pots.includes(0)) placeCue();
         const own = pots.some((x) => !group[me] || groupOf(x) === group[me]);
-        if (foul) { ctx.toast('Foul!', 900); ctx.sound('bad'); turn = other; }
+        if (foul) { ctx.toast('Foul! ' + ctx.players[other].name + ' darf die Weiße verschieben.', 1600); ctx.sound('bad'); turn = other; inHand = true; }
         else if (!own) turn = other;
         status();
         maybeCpu();
@@ -540,6 +570,10 @@
         ar.begin();
         bg();
         balls.forEach((b) => { if (!b.in) drawBall(g, b); });
+        if (inHand && !moving && !done) {
+          const q = (performance.now() / 700) % 1;
+          g.strokeStyle = 'rgba(255,255,255,' + (0.9 - q * 0.8).toFixed(2) + ')'; g.lineWidth = 0.6; Paint.circle(g, cue.x + OX, cue.y + OY, BR * (1.3 + q * 1.4)); g.stroke();
+        }
         if (aim && !moving) {
           const p = aimVec();
           // Hilfslinie bis zum ersten Treffer
@@ -595,7 +629,7 @@
     description: 'Steuere dein Boot um die Inseln und versenke die anderen.',
     rules: [
       'Dein Boot fährt von selbst. Halte ◀ oder ▶ zum Lenken, 🔥 feuert.',
-      'Jeder Treffer kostet das getroffene Boot ein Leben. Jedes Boot hat 3 Leben.',
+      'Jeder Treffer kostet das getroffene Boot ein Leben. Jedes Boot hat 5 Leben.',
       'Inseln halten Kugeln auf. Am Rand kommst du auf der anderen Seite wieder heraus.',
       'Wer als letztes Boot übrig bleibt, gewinnt. Nach 3 Minuten zählen Leben und Treffer.',
     ],
@@ -618,10 +652,10 @@
         const [x, y, a] = starts[order[pi]];
         const L = Arena.barBtn(ctx, pi, '◀', 'turn'), F = Arena.barBtn(ctx, pi, '🔥', 'turn'), R = Arena.barBtn(ctx, pi, '▶', 'turn');
         if (p.cpu) [L, F, R].forEach((b) => { b.el.disabled = true; });
-        return { pi, x, y, a, lives: 3, hits: 0, inv: 1.5, cool: 0, L, F, R, cpu: p.cpu, color: p.color, ct: 0, cd: 0, cf: false };
+        return { pi, x, y, a, lives: 5, hits: 0, inv: 1.5, cool: 0, L, F, R, cpu: p.cpu, color: p.color, ct: 0, cd: 0, cf: false };
       });
       const shots = [];
-      const fx = [];
+      const fx = [], splash = []; // Treffer, Wasserfontänen
       let done = false;
 
       const bg = Paint.layer(ar, (g, v) => {
@@ -666,13 +700,20 @@
         const t = foes.sort((p, q) => Math.hypot(wdx(s.x, p.x), wdy(s.y, p.y)) - Math.hypot(wdx(s.x, q.x), wdy(s.y, q.y)))[0];
         const dx = wdx(s.x, t.x), dy = wdy(s.y, t.y), d = Math.hypot(dx, dy);
         const lead = d / 62;
-        const ang = Math.atan2(dy + Math.sin(t.a) * 16 * lead, dx + Math.cos(t.a) * 16 * lead);
+        let ang = Math.atan2(dy + Math.sin(t.a) * 16 * lead, dx + Math.cos(t.a) * 16 * lead);
+        // zu nah dran: erst abdrehen und Abstand holen, sonst drehen sich beide nur im Kreis
+        if (d < 15 && !(s.flee > 0)) { s.flee = 1.2 + ctx.rng() * 0.8; s.side = V.angDiff(ang, s.a) >= 0 ? 1 : -1; }
+        s.flee = (s.flee || 0) - 0.1;
+        const away = s.flee > 0;
+        if (away) ang += s.side * 2.3;
         let diff = V.angDiff(s.a, ang);
         // Inseln ausweichen
         const ahead = islands.find((is) => Math.hypot(s.x + Math.cos(s.a) * 10 - is.x, s.y + Math.sin(s.a) * 10 - is.y) < is.r + 4);
         if (ahead) diff = V.angDiff(s.a, Math.atan2(s.y - ahead.y, s.x - ahead.x)) > 0 ? 1 : -1;
-        s.cd = Math.abs(diff) < 0.08 ? 0 : Math.sign(diff);
-        s.cf = Math.abs(diff) < 0.18 && d < 70 && ctx.rng() < 0.5;
+        if (s.aimErr == null || ctx.rng() < 0.08) s.aimErr = (ctx.rng() - 0.5) * 0.8;
+        diff += ahead ? 0 : s.aimErr;
+        s.cd = V.clamp(diff / 0.26, -1, 1);
+        s.cf = !away && Math.abs(diff) < 0.14 && d < 62 && ctx.rng() < 0.1;
       }
 
       function hit(s, by) {
@@ -680,6 +721,7 @@
         s.lives--; s.inv = 1.6;
         fx.push({ x: s.x, y: s.y, t: 0.6 });
         ctx.sound('boom');
+        ar.spark(s.x, s.y, { n: s.lives ? 22 : 46, colors: ['#ffe14a', '#ff8a2a', '#ff4a2a', '#5a5a66', s.color], kind: 'shard', speed: s.lives ? 320 : 520, size: s.lives ? 7 : 11, glow: s.lives ? 60 : 130, life: 0.8 });
         if (by != null) { ships[by].hits++; ctx.setStatus(by, 'Treffer!'); }
         ctx.setScore(s.pi, '❤'.repeat(Math.max(0, s.lives)) || '✖');
         ctx.setStatus(s.pi, s.lives ? 'Getroffen!' : 'Versenkt');
@@ -702,6 +744,7 @@
           (s.wake = s.wake || []).push([s.x, s.y]); if (s.wake.length > 34) s.wake.shift();
           s.wake.forEach(([x, y], i) => { if (i % 3) return; const q = i / s.wake.length; g.fillStyle = 'rgba(235,250,255,' + (q * 0.3).toFixed(3) + ')'; Paint.circle(g, x, y, 2.6 - q * 1.2); g.fill(); });
         });
+        splash.forEach((p) => { g.strokeStyle = 'rgba(235,252,255,' + (1 - p.t / 0.5).toFixed(2) + ')'; g.lineWidth = 0.7 * (1 - p.t / 0.5) + 0.1; Paint.circle(g, p.x, p.y, 0.8 + p.t * 7); g.stroke(); Paint.circle(g, p.x, p.y, 0.3 + p.t * 3.5); g.stroke(); });
         shots.forEach((b) => { g.fillStyle = 'rgba(255,255,255,.25)'; Paint.circle(g, b.x - b.vx * 0.025, b.y - b.vy * 0.025, 1.1); g.fill(); Paint.ball(g, b.x, b.y, 1.25, '#2c3036'); });
         ships.forEach((s) => {
           if (s.lives <= 0) return;
@@ -711,7 +754,7 @@
         fx.forEach((f) => { g.globalAlpha = Math.min(1, f.t * 2.4); Paint.sym(g, 'knall', f.x, f.y, 8 + 14 * (0.6 - f.t)); g.globalAlpha = 1; });
       }
 
-      ships.forEach((s) => { ctx.setScore(s.pi, '❤❤❤'); ctx.setStatus(s.pi, 'Leinen los!'); });
+      ships.forEach((s) => { ctx.setScore(s.pi, '❤'.repeat(s.lives)); ctx.setStatus(s.pi, 'Leinen los!'); });
       ctx.timerBar(180, () => {
         if (done) return;
         done = true;
@@ -755,8 +798,9 @@
             const t = ships.find((s) => s.pi !== b.owner && s.lives > 0 && Math.hypot(s.x - b.x, s.y - b.y) < 3.6);
             if (t) { hit(t, b.owner); gone = true; }
           }
-          if (gone) shots.splice(i, 1);
+          if (gone) { shots.splice(i, 1); if (b.life <= 0) splash.push({ x: b.x, y: b.y, t: 0 }); }
         }
+        for (let i = splash.length - 1; i >= 0; i--) { splash[i].t += dt; if (splash[i].t > 0.48) splash.splice(i, 1); }
         for (let i = fx.length - 1; i >= 0; i--) { fx[i].t -= dt; if (fx[i].t <= 0) fx.splice(i, 1); }
         draw();
       });

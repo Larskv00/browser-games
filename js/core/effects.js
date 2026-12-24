@@ -105,6 +105,10 @@
   function pop(stage, x, y, text, o) {
     const q = o || {}, r = q.rot || 0;
     const n = el('div.fx-pop', { style: { left: x + 'px', top: y + 'px', '--r': r + 'deg', '--fc': q.color || '#fff', fontSize: (q.size || 30) + 'px' } }, el('b', { rich: String(text) }));
+    // Kommen mehrere Texte kurz nacheinander an dieselbe Stelle, rücken die älteren nach oben
+    const up = r * Math.PI / 180, near = [...stage.querySelectorAll('.fx-pop')].filter((k) => Math.hypot(k.fxAt[0] - x, k.fxAt[1] - y) < 40);
+    near.forEach((k) => { k.fxUp = (k.fxUp || 0) + (q.size || 30) * 1.15; k.style.translate = Math.sin(up) * k.fxUp + 'px ' + -Math.cos(up) * k.fxUp + 'px'; });
+    n.fxAt = [x, y];
     stage.appendChild(n);
     setTimeout(() => n.remove(), q.ms || 1000);
     return n;
@@ -128,12 +132,14 @@
     const q = o || {}, key = q.sel || '[data-id]', get = (n) => n.dataset.id;
     const pos = (n) => ({ x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, back: n.classList.contains('back') });
     const old = new Map();
-    box.querySelectorAll(key).forEach((n) => old.set(get(n), pos(n)));
+    box.querySelectorAll(key).forEach((n) => old.set(get(n), Object.assign(pos(n), { node: n })));
     const res = draw_();
     if (!old.size) return res;
     let k = 0;
+    const seen = new Set();
     box.querySelectorAll(key).forEach((n) => {
       const a = old.get(get(n));
+      seen.add(get(n));
       if (!a) return;
       const b = pos(n), dx = a.x - b.x, dy = a.y - b.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) {
@@ -141,6 +147,15 @@
       } else if (a.back && !b.back) {
         n.animate([{ transform: 'perspective(600px) rotateY(88deg)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 200, easing: 'ease-out' });
       }
+    });
+    // Abgeräumte Karten heben ab und lösen sich auf.
+    if (q.gone) old.forEach((a, id) => {
+      if (seen.has(id) || a.node.isConnected) return;
+      const g = a.node;
+      g.style.pointerEvents = 'none'; g.style.zIndex = 950; g.removeAttribute('data-loc'); g.removeAttribute('data-id');
+      box.appendChild(g);
+      const an = g.animate([{ transform: 'none', opacity: 1, filter: 'none' }, { transform: 'scale(1.16) rotate(3deg)', opacity: 1, filter: 'brightness(1.5)', offset: 0.35 }, { transform: 'translateY(-30%) scale(.5) rotate(14deg)', opacity: 0, filter: 'brightness(2)' }], { duration: 380, easing: 'ease-in' });
+      an.onfinish = an.oncancel = () => g.remove();
     });
     return res;
   }

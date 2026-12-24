@@ -107,7 +107,7 @@
     start(ctx) {
       const { el } = ctx;
       const b = Array.from({ length: ROWS }, () => Array(COLS).fill(-1));
-      let turn = ctx.rng() < 0.5 ? 0 : 1;
+      let turn = ctx.starter();
       let busy = false;
 
       const board = el('div.c4-board');
@@ -143,7 +143,7 @@
         ctx.sound('drop');
         const line = winLine(b, turn);
         if (line) {
-          line.forEach(([rr, cc]) => cells[cc][rr].classList.add('win'));
+          line.forEach(([rr, cc], k) => { cells[cc][rr].classList.add('win'); setTimeout(() => ctx.fx.burst(cells[cc][rr], { n: 18, kind: 'star', colors: [ctx.players[turn].color, '#ffffff', '#ffd21c'], speed: 300, size: 8, glow: 50 }), 350 + k * 90); });
           ctx.setActive(null);
           ctx.finish({ winners: [turn] });
           return;

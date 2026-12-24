@@ -93,8 +93,12 @@
         }
 
         function score(st, c) {
-          const pts = c.score(st.dice);
+          const pts = c.score(st.dice), was = totals(st).bonus;
           st.sheet[c.id] = pts;
+          const rowEl = st.sheetEl.querySelector('[data-cat="' + c.id + '"]');
+          if (rowEl && pts >= 25) ctx.fx.burst(rowEl, { n: pts >= 40 ? 34 : 16, kind: 'star', colors: ['#ffe14a', '#ffffff', ctx.players[st.pi].color], speed: pts >= 40 ? 420 : 260, size: 8 });
+          if (c.id === 'f5' && pts) ctx.fx.banner('Fünfling!', ctx.players[st.pi].name + ' holt 50 Punkte');
+          if (!was && totals(st).bonus) ctx.fx.pop(st.sheetEl, 'Bonus +35', { size: 40, color: '#ffe14a', ms: 1400 });
           ctx.sound(pts > 0 ? 'good' : 'bad');
           st.rollsLeft = 3;
           st.held = st.held.map(() => false);

@@ -27,6 +27,7 @@
       const g = Array.from({ length: N }, () => Array(N).fill(null));
       const v = G.view(st.body);
       let fresh = new Set();
+      const hot = []; // große Verschmelzungen, die Funken sprühen
       const spawn = () => {
         const free = [];
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!g[r][c]) free.push([r, c]);
@@ -49,7 +50,7 @@
           for (let k = 0; k < tiles.length; k++) {
             if (k + 1 < tiles.length && tiles[k].v === tiles[k + 1].v) {
               const t = { id: G.id(), v: tiles[k].v * 2, pop: true };
-              merged.push(tiles[k], tiles[k + 1]);
+              merged.push([tiles[k], tiles[k + 1], t]);
               gained += t.v; out.push(t); k++;
             } else out.push(tiles[k]);
           }
@@ -63,9 +64,19 @@
         if (!moved) return;
         st.add(gained);
         st.ctx.sound(gained ? 'good' : 'tap');
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+          const m = merged.find((x) => x[2] === g[r][c]);
+          if (!m) continue;
+          v.merge([m[0].id, m[1].id], r, c);
+          if (m[2].v >= 64) hot.push([r, c, m[2].v]);
+        }
         fresh = new Set();
         spawn();
         render();
+        hot.splice(0).forEach(([r, c, val]) => {
+          const n = v.board.querySelector('.gtile[data-r="' + r + '"][data-c="' + c + '"]');
+          if (n) st.ctx.fx.burst(n, { n: val >= 512 ? 40 : 16, kind: 'star', colors: [tileColor(val), '#ffffff'], speed: 200 + Math.log2(val) * 22, size: 7, ring: v.cs });
+        });
         if (!canMove()) st.done('Keine Züge mehr');
       }
       function canMove() {
@@ -129,6 +140,7 @@
             if (grp.length < 3) break;
             chain++;
             const val = g[r][c].k;
+            v.merge(grp.filter(([a, b]) => a !== r || b !== c).map(([a, b]) => g[a][b].id), r, c);
             grp.forEach(([a, b]) => { if (a !== r || b !== c) g[a][b] = null; });
             st.add(grp.length * val * 10 * chain);
             if (val === 7) {
@@ -141,6 +153,11 @@
           }
           if (!chain) st.ctx.sound('drop');
           render();
+          if (chain) {
+            const n = v.board.querySelector('.gtile[data-r="' + r + '"][data-c="' + c + '"]') || v.board;
+            st.ctx.fx.burst(n, { n: 10 + chain * 10, kind: 'star', colors: ['#ffe14a', '#ffffff', '#4fd0ff'], speed: 240 + chain * 60, size: 7, ring: v.cs });
+            if (chain > 1) st.ctx.fx.pop(n, 'Kette ×' + chain, { rot: st.zone.rot, size: 34, color: '#ffe14a' });
+          }
           if (g.every((row) => row.every(Boolean))) st.done('Feld voll');
         },
       });
@@ -201,6 +218,7 @@
             solved++;
             st.add(100 + Math.max(0, 60 - Math.round((performance.now() - tStart) / 1000)) * 2);
             st.ctx.sound('win');
+            st.ctx.fx.burst(v.board, { n: 36, kind: 'star', speed: 420, size: 9, life: 0.9 });
             newTarget();
           }
           render();
@@ -239,7 +257,7 @@
     icon: box('#5b8cff', [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2], [3, 0], [3, 1], [3, 2], [3, 3]].map(([r, c]) => sq(16 + c * 17, 16 + r * 17, 15, Grid.GEM_COLORS[(r + c) % 5])).join('')),
     description: 'Lege Formen ins Raster und räume volle Reihen und Spalten ab.',
     rules: [
-      'Unten liegen drei Formen. Tippe eine an und dann das Feld, auf dem ihr linker oberer Stein landen soll.',
+      'Drei Formen liegen bereit. Zieh eine mit dem Finger ins Raster und lass los. Du kannst sie auch antippen und dann das Feld antippen, auf dem ihr linker oberer Stein landen soll.',
       'Volle Reihen und Spalten verschwinden. Mehrere auf einmal geben Kombi-Punkte.',
       'Sind alle drei Formen gelegt, kommen drei neue. Passt keine mehr, ist dein Spiel vorbei.',
     ],
@@ -249,7 +267,7 @@
       let tray = [], sel = -1;
       const trayEl = el('div.br-tray');
       st.body.appendChild(trayEl);
-      const v = G.view(st.body);
+      const v = G.view(st.body, { fx: st.ctx.fx });
       const deal = () => { tray = [0, 1, 2].map(() => ({ s: SHAPES[st.rng.int(SHAPES.length)], k: st.rng.int(6) })); sel = 0; };
       deal();
       const fits = (s, r, c) => s.every(([a, b]) => G.inside(g, r + a, c + b) && !g[r + a][c + b]);
@@ -257,14 +275,43 @@
       st.tap(trayEl, (e) => {
         const t = e.target.closest('[data-p]');
         if (!t) return;
+        if (!tray[+t.dataset.p]) return;
         sel = +t.dataset.p;
         st.ctx.sound('tap');
         render();
+        // Ziehen: die Form folgt dem Finger, das Raster zeigt, wo sie landet
+        const s = tray[sel].s, h = Math.max(...s.map(([a]) => a)) + 1, w = Math.max(...s.map(([, b]) => b)) + 1;
+        const ghost = el('div.br-ghost', { style: { width: w * v.cs + 'px', height: h * v.cs + 'px', '--u': v.cs + 'px' } }, ...s.map(([a, b]) => el('span', { style: { left: b * v.cs + 'px', top: a * v.cs + 'px' }, html: G.gemHtml(tray[sel].k) })));
+        drag = { pid: e.pointerId, x: e.clientX, y: e.clientY, h, w, ghost, at: null, on: false };
       });
-      G.input(st, v.board, {
-        tap(r, c) {
+      let drag = null;
+      const mark = (at) => {
+        const s = at && tray[sel] && fits(tray[sel].s, at[0], at[1]) ? tray[sel].s.map(([a, b]) => (at[0] + a) + ',' + (at[1] + b)) : [];
+        v.bg.childNodes.forEach((n) => n.classList.toggle('prev', s.includes(n.dataset.r + ',' + n.dataset.c)));
+      };
+      const endDrag = () => { if (!drag) return; drag.ghost.remove(); trayEl.classList.remove('lifted'); mark(null); drag = null; };
+      st.ctx.on(window, 'pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.pid) return;
+        if (st.finished) { endDrag(); return; }
+        if (!drag.on) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return; drag.on = true; st.body.appendChild(drag.ghost); trayEl.classList.add('lifted'); }
+        const b = st.body.getBoundingClientRect(), [dx, dy] = U.unrotate(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, st.zone.rot);
+        const x = dx + st.body.clientWidth / 2 - drag.w * v.cs / 2, y = dy + st.body.clientHeight / 2 - (drag.h + 0.7) * v.cs;
+        drag.ghost.style.left = x + 'px'; drag.ghost.style.top = y + 'px';
+        const r = Math.round((y - v.board.offsetTop) / v.cs), c = Math.round((x - v.board.offsetLeft) / v.cs);
+        drag.at = [r, c];
+        mark(drag.at);
+      });
+      st.ctx.on(window, 'pointerup', (e) => {
+        if (!drag || e.pointerId !== drag.pid) return;
+        const { on, at } = drag;
+        endDrag();
+        if (on && at) place(at[0], at[1]);
+      });
+      st.ctx.on(window, 'pointercancel', (e) => { if (drag && e.pointerId === drag.pid) endDrag(); });
+      G.input(st, v.board, { tap(r, c) { place(r, c); } });
+      function place(r, c) {
           const t = tray[sel];
-          if (!t) return;
+          if (!t || st.finished) return;
           if (!fits(t.s, r, c)) { st.ctx.sound('bad'); return; }
           t.s.forEach(([a, b]) => { g[r + a][c + b] = { id: G.id(), k: t.k }; });
           st.add(t.s.length);
@@ -274,12 +321,14 @@
           fullR.forEach((i) => g[i].fill(null));
           fullC.forEach((i) => g.forEach((row) => { row[i] = null; }));
           const lines = fullR.length + fullC.length;
-          if (lines) { st.add(lines * 10 * lines); st.ctx.sound('good'); } else st.ctx.sound('drop');
+          if (lines) {
+            st.add(lines * 10 * lines); st.ctx.sound('good');
+            if (lines > 1) st.ctx.fx.pop(v.board, lines + ' Reihen auf einmal!', { rot: st.zone.rot, size: 32, color: '#ffe14a', ms: 1300 });
+          } else st.ctx.sound('drop');
           if (tray.every((x) => !x)) deal(); else sel = tray.findIndex(Boolean);
           render();
           if (!anyFit()) st.done('Kein Platz mehr');
-        },
-      });
+      }
       function render(W, H) {
         W = W || st.body.clientWidth; H = H || st.body.clientHeight;
         if (!W || !H) return;

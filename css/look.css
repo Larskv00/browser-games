@@ -751,3 +751,51 @@
 .lb-goal { gap: 2px; padding: 2px 6px; }
 .lb-goal .lb-goal-t { font-size: 22px; }
 .qz-a.gone { visibility: hidden; }
+
+/* Wollknäuel: Raketen und Lichtstrahl */
+.gr-rakete { position: absolute; inset: 9%; display: block; pointer-events: none; animation: gr-puls 1.1s ease-in-out infinite; }
+.gr-rakete svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px #0009); }
+.gr-rakete.v { rotate: 90deg; }
+@keyframes gr-puls { 50% { scale: 1.12; } }
+.gr-beam { position: absolute; z-index: 40; pointer-events: none; background: radial-gradient(closest-side, #fff, #ffe14acc 40%, #ff8a2a00); animation: gr-strahl .42s ease-out forwards; }
+.gr-beam.h { left: -6%; right: -6%; height: 13%; translate: 0 -50%; }
+.gr-beam.v { top: -6%; bottom: -6%; width: 14%; translate: -50% 0; }
+@keyframes gr-strahl { 0% { opacity: 0; scale: .1 1; } 25% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: 1.05 .2; } }
+.gr-beam.v { animation-name: gr-strahlv; }
+@keyframes gr-strahlv { 0% { opacity: 0; scale: 1 .1; } 25% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: .2 1.05; } }
+
+/* Allein am Tisch: Platz für die Zeitleiste über dem Spielfeld */
+.stage.solo .zone-body { margin-top: 22px; }
+.stage.solo .zone .hud-beside .solo-hud { font-size: clamp(18px, 3.8cqh, 34px) !important; top: 22px; right: calc(22px - var(--hudr)); }
+.pg-cell.five { box-shadow: 0 0 0 3px #ffe14a, 0 0 18px 6px #ffd21c; border-radius: 50%; }
+
+/* Verschmelzende Steine, Ziehen im Blockraster */
+.gtile.merge { transition: left .15s ease-in, top .15s ease-in, opacity .15s; z-index: 0; pointer-events: none; animation: none; opacity: .9; }
+.gtile.pop { animation: gpop .26s ease-out .06s backwards; }
+@keyframes gpop { 0% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1.18); opacity: 1; } 100% { transform: none; } }
+.br-piece { touch-action: none; }
+.br-tray.lifted .br-piece.on .br-shape { opacity: .25; }
+.br-ghost { position: absolute; z-index: 30; pointer-events: none; opacity: .92; filter: drop-shadow(0 10px 8px #0009); }
+.br-ghost span { position: absolute; width: var(--u); height: var(--u); display: grid; place-items: center; }
+.br-ghost .gem { width: 92%; height: 92%; clip-path: none; border-radius: 18%; }
+.gcell.prev { background: #ffe14a66 !important; box-shadow: inset 0 0 0 2px #ffe14a !important; }
+.pk-tray span.fresh { animation: gpop .22s ease-out; }
+
+/* Fruchtgruppen: Faktor, Rezept, Glas mit Helfern */
+.fg-hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .15em .8em; }
+.fg-mult { font: 400 1.9em/1 'Lilita One', system-ui; color: #ffe14a; text-shadow: 0 2px 0 #a03a00, 0 0 8px #000a; }
+.fg-mult.f1 { color: #fff; } .fg-mult.f5 { animation: gr-puls .8s ease-in-out infinite; }
+.fg-time { width: 6em !important; height: .55em; margin: 0 !important; }
+.fg-time i { transition: width .25s linear; background: linear-gradient(90deg, #ff5a3c, #ffe14a, #58d848) !important; }
+.fg-glas { position: relative; display: inline-block; width: 11em; height: 1em; border-radius: 99px; background: #0008; box-shadow: inset 0 0 0 2px #fff8; margin: .45em 1em .45em 0; pointer-events: auto; }
+.fg-glas > i { position: absolute; inset: 2px auto 2px 2px; max-width: calc(100% - 4px); border-radius: 99px; background: linear-gradient(180deg, #ffb0c4, #ff3f6e 60%, #c81448); transition: width .3s; }
+.fg-glas button { position: absolute; top: 50%; translate: -50% -50%; width: 2.1em; height: 2.1em; border-radius: 50%; border: 2px solid #fff9; background: radial-gradient(circle at 35% 25%, #6a7080, #22252e); display: grid; place-items: center; font-size: .95em; padding: 0; filter: grayscale(.9) brightness(.8); }
+.fg-glas button.on { background: radial-gradient(circle at 35% 25%, #fff4a8, #ff9a1c 65%, #b84a00); border-color: #fff; filter: none; animation: gr-puls 1s ease-in-out infinite; }
+.fg-glas button.armed { box-shadow: 0 0 0 4px #ffe14a, 0 0 16px 4px #fff; }
+.fg-aim { cursor: crosshair; box-shadow: 0 0 0 4px #ffe14a, 0 0 26px #ffe14a !important; }
+.zone .hud-beside .fg-hud { gap: .6em; }
+.zone .hud-beside .fg-glas { width: 6.6em; margin: .5em .6em .3em 0; font-size: .82em; }
+.zone .hud-beside .fg-time { width: 5em !important; }
+.zone .hud-beside .fg-rez { display: grid; justify-items: end; gap: .2em; }
+.zone .hud-beside .fg-hud { padding: .5em .6em .6em; border-radius: 16px; background: linear-gradient(180deg, #7a2c06e6, #4c1602e6); box-shadow: inset 0 0 0 2px #ffd9a0, 0 4px 12px #0006; }
+.zone .hud-beside .fg-rez { font-size: .8em; }

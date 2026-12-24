@@ -83,8 +83,12 @@
         sn.dataset.loc = 'stock';
         if (stock.length) sn.appendChild(el('span.badge', { text: stock.length }));
         nodes.push(C.place(sn, x(0), g, cw));
+        if (waste.length > 1) nodes.push(C.place(C.cardEl(waste[waste.length - 2]), x(1), g, cw));
         if (waste.length) { const w = C.cardEl(top(waste)); w.dataset.loc = 'waste'; nodes.push(C.place(w, x(1), g, cw)); }
-        found.forEach((f, k) => nodes.push(C.place(C.cardEl(top(f)), x(3 + k), g, cw)));
+        found.forEach((f, k) => {
+          if (f.length > 1) nodes.push(C.place(C.cardEl(f[f.length - 2]), x(3 + k), g, cw));
+          nodes.push(C.place(C.cardEl(top(f)), x(3 + k), g, cw, 1));
+        });
         const cx = (W - (5 * cw + 4 * g)) / 2;
         carpet.forEach((c, i) => {
           const n = c ? C.cardEl(c) : C.slotEl();
@@ -94,7 +98,7 @@
         });
         if (flash) nodes.find((n) => n.dataset.loc === flash)?.classList.add('shake');
         flash = null;
-        st.body.replaceChildren(...nodes);
+        st.paint(nodes);
       }
       return { render };
     },
@@ -170,7 +174,8 @@
       sn.dataset.loc = 'stock';
       if (stock.length) sn.appendChild(el('span.badge', { text: stock.length }));
       nodes.push(C.place(sn, W / 2 - cw * 1.15, by, cw));
-      nodes.push(C.place(C.cardEl(top(waste)), W / 2 + cw * 0.15, by, cw));
+      if (waste.length > 1) nodes.push(C.place(C.cardEl(waste[waste.length - 2]), W / 2 + cw * 0.15, by, cw));
+      nodes.push(C.place(C.cardEl(top(waste)), W / 2 + cw * 0.15, by, cw, 1));
       if (streak >= 2 || msg) {
         const lab = el('div.solo-label', { text: msg || ('Serie ' + streak) });
         lab.style.left = (W / 2 + cw * 1.6 + cw * 0.9) + 'px';
@@ -180,7 +185,7 @@
       }
       if (flash) nodes.find((n) => n.dataset.loc === flash)?.classList.add('shake');
       flash = null;
-      st.body.replaceChildren(...nodes);
+      st.paint(nodes);
     }
     return { render };
   }
@@ -321,7 +326,7 @@
           });
         });
         flash = null;
-        st.body.replaceChildren(...nodes);
+        st.paint(nodes, { gone: true });
       }
       return { render };
     },
@@ -407,7 +412,7 @@
         if (stock.length) sn.appendChild(el('span.badge', { text: stock.length }));
         nodes.push(C.place(sn, ox + 3 * (cw + g) + cw * 0.3, oy + ch + g, cw));
         flash = false;
-        st.body.replaceChildren(...nodes);
+        st.paint(nodes, { gone: true });
       }
       return { render };
     },

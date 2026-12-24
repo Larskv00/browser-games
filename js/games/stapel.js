@@ -102,24 +102,28 @@
         busy = true;
         st.ctx.sound('drop');
         let chain = 0;
-        const step = () => {
+        // fallen lassen und volle Reihen räumen, bis nichts mehr zerbricht
+        const rest = (then) => {
           fall(); render();
           st.ctx.after(200, () => {
             const n = clearRows();
-            if (n) { chain++; st.add(n * 40 * chain); st.ctx.sound(chain > 1 ? 'boom' : 'good'); render(); st.ctx.after(220, step); return; }
-            // neue Reihe von unten
-            if (blocks.some((b) => b.r === 0)) { busy = false; st.done('Oben angestoßen'); return; }
-            blocks.forEach((b) => { b.r--; });
-            blocks.push(...newRow(R - 1));
+            if (!n) { then(); return; }
+            chain++;
+            st.add(n * 40 * chain);
+            st.ctx.sound(chain > 1 ? 'boom' : 'good');
+            if (chain > 1) st.ctx.fx.pop(v.board, 'Kette ×' + chain, { rot: st.zone.rot, size: 36, color: '#ffe14a' });
             render();
-            st.ctx.after(200, () => {
-              fall(); render();
-              const n2 = clearRows();
-              if (n2) { st.add(n2 * 40); render(); st.ctx.after(220, () => { fall(); render(); busy = false; }); } else busy = false;
-            });
+            st.ctx.after(240, () => rest(then));
           });
         };
-        step();
+        rest(() => {
+          if (blocks.some((b) => b.r === 0)) { busy = false; st.done('Oben angestoßen'); return; }
+          // neue Reihe von unten
+          blocks.forEach((b) => { b.r--; });
+          blocks.push(...newRow(R - 1));
+          render();
+          st.ctx.after(200, () => rest(() => { busy = false; }));
+        });
       };
       st.ctx.on(v.board, 'pointerup', drop);
       st.ctx.on(v.board, 'pointercancel', drop);
@@ -148,7 +152,7 @@
       'Hast du alles abgeräumt, gibt es einen Bonus und ein neues Picknick.',
     ],
     setup(st) {
-      let tiles = [], tray = [], level = 0;
+      let tiles = [], tray = [], level = 0, fresh = -1;
       const area = el('div.pk-area');
       const trayEl = el('div.pk-tray');
       st.body.append(area, trayEl);
@@ -178,12 +182,15 @@
         tray.splice(at >= 0 ? at + 1 : tray.length, 0, t);
         st.ctx.sound('tap');
         const same = tray.filter((x) => x.k === t.k);
-        if (same.length >= 3) {
+        const three = same.length >= 3, spot = tray.indexOf(same[0]);
+        if (three) {
           tray = tray.filter((x) => x.k !== t.k);
           st.add(30);
           st.ctx.sound('good');
         }
+        fresh = three ? -1 : tray.indexOf(t);
         render();
+        if (three) [0, 1, 2].forEach((i) => { const s = trayEl.children[spot + i]; if (s) st.ctx.fx.burst(s, { n: 12, kind: 'star', colors: ['#ffe14a', '#ffffff', '#ff8a5a'], speed: 280, up: 140, size: 7 }); });
         if (tray.length >= 7) { st.done('Korb voll'); return; }
         if (!tiles.length) { st.add(200 + Math.round((st.ctx.timeLeft ? st.ctx.timeLeft() : 0))); st.ctx.sound('win'); tray = []; deal(); render(); }
       });
@@ -201,7 +208,7 @@
         }));
         trayEl.style.height = trayH + 'px';
         trayEl.style.fontSize = trayH * 0.45 + 'px';
-        trayEl.replaceChildren(...Array.from({ length: 7 }, (_, i) => el('span' + (tray[i] ? '.full' : ''), { rich: tray[i] ? FOOD[tray[i].k] : '' })));
+        trayEl.replaceChildren(...Array.from({ length: 7 }, (_, i) => el('span' + (tray[i] ? '.full' : '') + (i === fresh ? '.fresh' : ''), { rich: tray[i] ? FOOD[tray[i].k] : '' })));
       }
       return { render };
     },
@@ -264,15 +271,19 @@
         if (!t || !free(t)) { st.ctx.sound('bad'); return; }
         if (!sel || sel === t) { sel = sel === t ? null : t; st.ctx.sound('tap'); render(); return; }
         if (sel.k === t.k) {
+          [sel, t].forEach((x) => { const q = area.querySelector('[data-t="' + x.id + '"]'); if (q) st.ctx.fx.burst(q, { n: 12, kind: 'shard', colors: ['#fff8e4', '#ffe14a', '#4fd08a'], speed: 260, size: 7, ring: 40 }); });
           tiles = tiles.filter((x) => x !== t && x !== sel);
           sel = null;
           st.add(10);
           st.ctx.sound('good');
           if (!tiles.length) { st.add(Math.round(st.ctx.timeLeft ? st.ctx.timeLeft() : 0) + 100); st.ctx.sound('win'); deal(); }
           else if (!anyPair()) {
-            const ks = st.rng.shuffle(tiles.map((x) => x.k));
-            tiles.forEach((x, i) => { x.k = ks[i]; });
+            // mischen, bis wieder ein Paar frei liegt; geht das nicht mehr, kommt ein neuer Stapel
+            let ok = false;
+            for (let q = 0; q < 40 && !ok; q++) { const ks = st.rng.shuffle(tiles.map((x) => x.k)); tiles.forEach((x, i) => { x.k = ks[i]; }); ok = anyPair(); }
             st.add(-30);
+            st.ctx.fx.pop(area, ok ? 'Neu gemischt' : 'Neuer Stapel', { rot: st.zone.rot, size: 32, color: '#ffe14a', ms: 1300 });
+            if (!ok) deal();
           }
         } else { sel = t; st.ctx.sound('tap'); }
         render();

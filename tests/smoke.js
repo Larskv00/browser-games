@@ -91,7 +91,10 @@ const WINDOWS = +process.env.WINDOWS || 8;
     const zb = await page.$eval('.zone[data-seat="0"] .zone-body', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     for (let i = 0; i < 6; i++) { await page.mouse.click(zb.x, zb.y); await page.waitForTimeout(280); }
     if (SHOTS) await page.screenshot({ path: SHOTS + '/flatterflug.png' });
-    check('Flatterflug endet, wenn alle abgestürzt sind', await waitResult(15000));
+    const st = () => page.$$eval('.zone-status', (e) => e.map((x) => x.textContent));
+    await page.waitForFunction(() => /Autsch|Weiter/.test(document.querySelector('.zone[data-seat="1"] .zone-status').textContent), null, { timeout: 9000 });
+    check('Flatterflug: nach einem Absturz geht es weiter', (await st()).length === 2 && !(await page.$('.overlay .result-list')));
+    check('Flatterflug endet nach 60 Sekunden', await waitResult(70000));
   });
   // Phase 2: Patiencen (alle gleichzeitig), zufällige Tipps und dann „Fertig“
   for (const id of ['solitaer', 'solitaer-tipp', 'teppich', 'golf', 'drei-tuerme', 'paare', 'elf']) {
@@ -502,7 +505,8 @@ const WINDOWS = +process.env.WINDOWS || 8;
 
   // Menü: Rückkehr nach einem Spiel, Kategorien, Spielerzahl, Blättern
   job('Menü Rückkehr', async ({ page, setup, waitResult }) => {
-    await setup('flatterflug', 1, []);
+    await setup('golf', 1, []);
+    await page.click('[data-action="done"]');
     await waitResult(16000);
     await page.click('.result-panel:not(.flip) [data-action="menu"]');
     check('Zurück im Menü', (await page.$$('.tile')).length === ids.length);

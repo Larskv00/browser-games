@@ -143,8 +143,8 @@
 
     start(ctx) {
       let st = { b: Array(24).fill(-1), hand: [9, 9] };
-      let turn = ctx.rng() < 0.5 ? 0 : 1;
-      let sel = -1, pendingRemove = null, busy = false, plies = 0, last = null;
+      let turn = ctx.starter();
+      let sel = -1, pendingRemove = null, busy = false, plies = 0, last = null, slide = null;
 
       const svg = Brett.svg('-0.7 -0.7 7.4 7.4', 'mu-board');
       const plate = (d, fill) => svg.appendChild(s('rect', { x: -d, y: -d, width: 6 + 2 * d, height: 6 + 2 * d, rx: 0.3, fill }));
@@ -200,9 +200,13 @@
         // Mühle: Stein vorläufig setzen, dann Opfer wählen lassen
         pendingRemove = { from: ms[0].from, to: ms[0].to };
         ctx.sound('good');
+        slide = ms[0];
         render();
+        ctx.fx.burst(spots[ms[0].to], { n: 16, kind: 'star', colors: ['#ffe14a', '#ffffff', ctx.players[turn].color], speed: 260, size: 7, glow: 60 });
       }
       function commit(m) {
+        if (!pendingRemove) slide = m;
+        if (m.remove >= 0) ctx.fx.burst(spots[m.remove], { n: 26, kind: 'shard', colors: [ctx.players[1 - turn].color, '#ffffff', '#5a5a66'], speed: 380, size: 9, glow: 70 });
         st = apply(st, turn, m);
         last = m;
         sel = -1; pendingRemove = null;
@@ -228,6 +232,7 @@
           busy = false;
           if (m.remove >= 0) {
             pendingRemove = { from: m.from, to: m.to };
+            slide = m;
             render();
             busy = true;
             ctx.after(550, () => { busy = false; commit(m); });
@@ -250,7 +255,13 @@
           const v = view[i];
           if (old && (v < 0 || +old.dataset.p !== v)) old.remove();
           if (v >= 0 && !g.querySelector('.mu-stone')) {
-            g.appendChild(s('g', { class: 'mu-stone', 'data-p': v }, Kit.enamel(svg, 0.38, ctx.players[v].color, 'mu-body')));
+            const stone = g.appendChild(s('g', { class: 'mu-stone', 'data-p': v }, Kit.enamel(svg, 0.38, ctx.players[v].color, 'mu-body')));
+            // gezogener Stein gleitet an seinen Platz, neuer Stein fällt aufs Brett
+            if (slide && slide.to === i && !Fx.calm()) {
+              svg.appendChild(g);
+              if (slide.from >= 0) { const [x0, y0] = POS[slide.from], [x1, y1] = POS[i], far = !ADJ[slide.from].includes(i); Brett.walk(stone, [[x0 - x1, y0 - y1], [0, 0]], { ms: far ? 420 : 260, hop: far ? 0.9 : 0 }); }
+              else stone.animate([{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(.92)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 260, easing: 'ease-in' });
+            }
           }
           g.classList.toggle('target', targets.has(i));
           g.classList.toggle('sel', i === sel);
@@ -259,6 +270,7 @@
           g.classList.toggle('last', !!last && (last.to === i));
           g.classList.toggle('mill', v >= 0 && inMill(view, i));
         });
+        slide = null;
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           const n = count(st.b, pi);

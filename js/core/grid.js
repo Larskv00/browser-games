@@ -88,7 +88,19 @@
       }
     }
 
-    return { board, bg, layout, sync, get cs() { return cs; } };
+    /** Verschmelzen: diese Steine gleiten nach (r, c) und verschwinden dort. Vor sync aufrufen. */
+    function merge(ids, r, c) {
+      ids.forEach((id) => {
+        const n = nodes.get(id);
+        if (!n) return;
+        nodes.delete(id);
+        n.classList.add('merge'); n.removeAttribute('data-r');
+        n.style.left = c * cs + 'px'; n.style.top = r * cs + 'px';
+        setTimeout(() => n.remove(), 170);
+      });
+    }
+
+    return { board, bg, layout, sync, merge, get cs() { return cs; } };
   }
 
   /**
