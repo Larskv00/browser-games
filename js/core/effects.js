@@ -160,5 +160,78 @@
     return res;
   }
 
-  window.Fx = { burst, ring, confetti, pop, shake, bump, banner, at, flip, calm, PARTY };
+  /** Drehung eines Elements gegenüber der Bühne in Grad (Leisten am Rand sind gedreht). */
+  function angle(stage, node) {
+    let a = 0;
+    for (let p = node; p && p !== stage; p = p.parentElement) {
+      const c = getComputedStyle(p);
+      if (c.rotate && c.rotate !== 'none') a += parseFloat(c.rotate);
+      if (c.transform && c.transform !== 'none') { const m = new DOMMatrix(c.transform); a += Math.atan2(m.b, m.a) * 180 / Math.PI; }
+    }
+    return a;
+  }
+  /**
+   * Karten fliegen lassen: umhüllt die Zeichenfunktion eines Kartenspiels. Vor und nach dem Zeichnen wird verglichen, wo jede
+   * Karte liegt. Hat sie den Platz gewechselt, fliegt ein Abbild hinüber; neue Karten kommen vom Stapel (deck: Element oder Funktion).
+   */
+  function cards(stage, draw_, deck) {
+    const flying = new Map();
+    const find = (id) => stage.querySelector('.card[data-id="' + id + '"]:not(.fx-fly)');
+    return (...args) => {
+      if (calm() || !stage.isConnected || !stage.animate) return draw_(...args);
+      const turned = new Map();
+      const snap = (n) => {
+        const [x, y] = at(stage, n), p = n.parentElement;
+        if (!turned.has(p)) turned.set(p, angle(stage, p));
+        return { x, y, w: n.offsetWidth, h: n.offsetHeight, a: turned.get(p), back: n.classList.contains('back'), n };
+      };
+      const old = new Map();
+      stage.querySelectorAll('.card[data-id]').forEach((n) => { if (n.offsetWidth) old.set(n.dataset.id, snap(n)); });
+      const res = draw_(...args);
+      turned.clear();
+      const pile = typeof deck === 'function' ? deck() : deck, home = pile && pile.isConnected ? at(stage, pile) : [stage.clientWidth / 2, stage.clientHeight / 2];
+      let k = 0;
+      stage.querySelectorAll('.card[data-id]').forEach((n) => {
+        const id = n.dataset.id;
+        if (!n.offsetWidth) return;
+        if (flying.has(id)) { n.style.visibility = 'hidden'; return; }
+        const now = snap(n), was = old.get(id);
+        if (was && Math.hypot(was.x - now.x, was.y - now.y) < now.w * 0.9) {
+          if (was.back && !now.back) n.animate([{ transform: 'perspective(600px) rotateY(88deg)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 230, easing: 'ease-out' });
+          return;
+        }
+        const src = was || { x: home[0], y: home[1], w: now.w * 0.8, a: 0 };
+        // eine offene Karte, die jemand aufnimmt, bleibt bis zur Landung offen
+        const g = (was && now.back && !was.back ? was.n : n).cloneNode(true), css = getComputedStyle(n);
+        g.removeAttribute('data-id'); g.removeAttribute('data-i'); g.classList.add('fx-fly'); g.classList.remove('sel', 'hint', 'deal');
+        Object.assign(g.style, { left: now.x - now.w / 2 + 'px', top: now.y - now.h / 2 + 'px', width: now.w + 'px', height: now.h + 'px', fontSize: css.fontSize });
+        stage.appendChild(g);
+        n.style.visibility = 'hidden';
+        flying.set(id, g);
+        const turn = ((now.a - src.a + 540) % 360) - 180, from = now.a - turn, s0 = src.w / now.w, dx = src.x - now.x, dy = src.y - now.y;
+        const an = g.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + from + 'deg) scale(' + s0 + ')' },
+          { transform: 'translate(' + dx * 0.4 + 'px,' + dy * 0.4 + 'px) rotate(' + (from + turn * 0.6 + 4) + 'deg) scale(' + (s0 + 1) * 0.56 + ')', offset: 0.55 },
+          { transform: 'rotate(' + now.a + 'deg)' },
+        ], { duration: 330, delay: Math.min(700, k++ * 60), easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'both' });
+        an.onfinish = an.oncancel = () => { flying.delete(id); g.remove(); const m = find(id); if (m) m.style.visibility = ''; };
+      });
+      return res;
+    };
+  }
+  /** Chips oder Münzen fliegen von a nach b. o: { n, color, sym } */
+  function coins(stage, a, b, o) {
+    if (calm() || !stage.animate) return;
+    const q = o || {}, [x0, y0] = Array.isArray(a) ? a : at(stage, a), [x1, y1] = Array.isArray(b) ? b : at(stage, b), n = Math.max(1, Math.min(14, Math.round(q.n || 6)));
+    for (let i = 0; i < n; i++) {
+      const c = q.sym ? el('i.fx-coin.sym', { html: Sym.h(q.sym) }) : el('i.fx-coin', { style: { '--fc': q.color || '#e8323c' } }), j = () => (Math.random() - 0.5) * 34;
+      c.style.left = x0 + 'px'; c.style.top = y0 + 'px';
+      stage.appendChild(c);
+      const dx = x1 - x0 + j(), dy = y1 - y0 + j();
+      const an = c.animate([{ transform: 'translate(' + j() + 'px,' + j() + 'px) scale(.5)', opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: 'translate(' + dx * 0.55 + 'px,' + (dy * 0.55 - 26) + 'px) rotate(200deg) scale(1.15)', offset: 0.55 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(380deg)', opacity: 1, offset: 0.9 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(380deg) scale(.6)', opacity: 0 }], { duration: 620, delay: i * 38, easing: 'ease-in-out', fill: 'both' });
+      an.onfinish = an.oncancel = () => c.remove();
+    }
+  }
+
+  window.Fx = { burst, ring, confetti, pop, shake, bump, banner, at, flip, cards, coins, calm, PARTY };
 })();

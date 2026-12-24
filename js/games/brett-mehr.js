@@ -494,7 +494,7 @@
         let extra = mine.length * 2;
         while (extra > 0) { const id = mine[ctx.rng.int(mine.length)]; if (dice[id] < 8) { dice[id]++; extra--; } if (mine.every((x) => dice[x] >= 8)) break; }
       });
-      let turn = ctx.rng.int(n), sel = -1, busy = false, rounds = 0, lastFight = null;
+      let turn = ctx.starter(), sel = -1, busy = false, rounds = 0, lastFight = null;
       const alive = () => ctx.players.map((_, pi) => owner.includes(pi));
 
       const W = SQ3 * HC + SQ3, H = 1.5 * HR + 1;
@@ -565,6 +565,10 @@
         } else { dice[a] = 1; ctx.sound('bad'); }
         sel = -1;
         render();
+        const A = diceLayer.children[a], B = diceLayer.children[d], me = ctx.players[turn];
+        if (sa > sd) { ctx.fx.burst(B, { n: 22, colors: [me.color, '#ffe14a', '#fff'], speed: 300, size: 7, glow: 60 }); Brett.walk(B, [[T[a], 0], [T[d], 0]].map(([t]) => [hcx(...t.anchor), hcy(t.anchor[0])]), { ms: 260, hop: 1.2 }); } else ctx.fx.burst(A, { n: 14, colors: ['#8a8f9a', '#ffffff', me.color], speed: 220, size: 7 });
+        ctx.fx.pop(A, String(sa), { rot: ctx.seatRot(turn), size: 30, color: Art.lighter(me.color, 0.45) });
+        ctx.fx.pop(B, String(sd), { rot: ctx.seatRot(turn), size: 30, color: Art.lighter(ctx.players[def].color, 0.45) });
         if (owner.every((o) => o === turn)) { ctx.setActive(null); ctx.finish({ winners: [turn], scores: ctx.players.map((_, pi) => owner.filter((o) => o === pi).length), unit: 'Länder' }); return true; }
         return false;
       }
@@ -584,11 +588,12 @@
         sel = -1;
         const add = largestGroup(turn) + stock[turn];
         let left = add;
-        const mine = T.filter((t) => owner[t.id] === turn).map((t) => t.id);
+        const mine = T.filter((t) => owner[t.id] === turn).map((t) => t.id), grown = new Set(), from = turn;
         while (left > 0) {
           const open = mine.filter((id) => dice[id] < 8);
           if (!open.length) break;
-          dice[open[ctx.rng.int(open.length)]]++; left--;
+          const to = open[ctx.rng.int(open.length)];
+          dice[to]++; left--; grown.add(to);
         }
         stock[turn] = Math.min(32, left);
         if (add) ctx.toast(ctx.players[turn].name + ' bekommt ' + (add - left) + ' Würfel Nachschub', 1100);
@@ -604,6 +609,7 @@
         }
         lastFight = null;
         render();
+        grown.forEach((id) => ctx.fx.burst(diceLayer.children[id], { n: 5, kind: 'star', colors: [ctx.players[from].color, '#fff'], speed: 120, size: 5 }));
         if (ctx.players[turn].cpu) cpuTurn();
       }
       function cpuTurn() {

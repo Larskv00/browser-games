@@ -102,8 +102,15 @@
         phase = 'reveal';
         const right = answers.indexOf(q.right);
         picks.forEach((k, pi) => {
-          if (k === right) scores[pi] += Math.round((20 + 80 * Math.max(0, SEC - times[pi]) / SEC) * (stage === 3 ? 2 : 1));
-          else if (k != null) scores[pi] = Math.max(0, scores[pi] - 25 * (stage === 3 ? 2 : 1));
+          const b = ui[pi].btns[right], rot = ctx.seatRot(pi);
+          if (k === right) {
+            const p = Math.round((20 + 80 * Math.max(0, SEC - times[pi]) / SEC) * (stage === 3 ? 2 : 1));
+            scores[pi] += p;
+            ctx.after(60, () => { ctx.fx.burst(b, { n: 24, kind: 'star', colors: ['#7dff8a', '#ffe14a', '#fff'], speed: 320, size: 8 }); ctx.fx.pop(b, '+' + p, { rot, size: 36, color: '#b8ff9a', ms: 1400 }); });
+          } else if (k != null) {
+            scores[pi] = Math.max(0, scores[pi] - 25 * (stage === 3 ? 2 : 1));
+            ctx.after(60, () => { ctx.fx.shake(ui[pi].btns[k]); ctx.fx.pop(ui[pi].btns[k], '−' + 25 * (stage === 3 ? 2 : 1), { rot, size: 30, color: '#ff9a9a', ms: 1300 }); });
+          }
         });
         ctx.sound(picks.some((k) => k === right) ? 'good' : 'bad');
         render();
@@ -241,7 +248,7 @@
           o.found[k] = true;
           o.score += 100;
           ctx.sound('good');
-          o.views.forEach((v) => v.marks.appendChild(s('circle', { cx: scene.diffs[k].x, cy: scene.diffs[k].y, r: scene.diffs[k].r, class: 'fs-found' })));
+          o.views.forEach((v) => { const c = s('circle', { cx: scene.diffs[k].x, cy: scene.diffs[k].y, r: scene.diffs[k].r, class: 'fs-found' }); v.marks.appendChild(c); ctx.fx.burst(c, { n: 14, kind: 'star', colors: ['#ffe14a', '#ffffff', ctx.players[o.pi].color], speed: 220, size: 7 }); });
           if (o.found.every(Boolean)) finishPic(o);
           render();
         });
@@ -251,6 +258,7 @@
         if (o.done) return;
         o.done = true;
         o.score += Math.round(o.left) * 5;
+        if (o.left > 0) { ctx.sound('win'); ctx.fx.pop(o.wrap, 'Alle 5! +' + Math.round(o.left) * 5, { rot: ctx.seatRot(o.pi), size: 42, color: '#ffe14a', ms: 1500 }); }
         if (st.every((x) => x.done)) ctx.after(1600, nextPic);
       }
       function nextPic() {
@@ -340,13 +348,15 @@
         const ans = String(tasks[o.idx][0] * tasks[o.idx][1]);
         if (o.typed.length < ans.length) return;
         if (o.typed === ans) {
+          const row = o.list.children[o.idx];
+          if (row) { ctx.fx.burst(row, { n: 12, kind: 'star', colors: ['#7dff8a', '#ffe14a', '#fff'], speed: 220, size: 7 }); ctx.fx.pop(row, '+10', { rot: ctx.seatRot(o.pi), size: 28, color: '#b8ff9a' }); }
           o.score += 10; o.idx++; o.typed = '';
           ctx.sound('good');
           if (o.idx >= 3) {
             finishedOrder.push(o.pi);
             const bonus = finishedOrder.length === 1 ? 10 : finishedOrder.length === 2 ? 5 : 0;
             o.score += bonus;
-            if (bonus) ctx.toast(ctx.players[o.pi].name + ' ist fertig (+' + bonus + ')', 900);
+            if (bonus) { ctx.toast(ctx.players[o.pi].name + ' ist fertig (+' + bonus + ')', 900); ctx.fx.burst(o.input, { n: 28, kind: 'star', colors: [ctx.players[o.pi].color, '#ffe14a', '#fff'], speed: 340, size: 8 }); }
             if (st.every((x) => x.idx >= 3)) endRound();
           }
         } else {

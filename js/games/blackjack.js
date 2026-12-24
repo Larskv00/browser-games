@@ -35,6 +35,7 @@
       const n = ctx.players.length;
       const chips = ctx.players.map(() => 500);
       const bet = ctx.players.map(() => 50);
+      const stake = ctx.players.map(() => 50); // gewählter Einsatz, Verdoppeln gilt nur für eine Runde
       let round = 0, phase = 'bet', deck, dealer = [], hands = [], state = [];
 
       const dealerBox = el('div.bj-dealer');
@@ -45,7 +46,7 @@
         const box = el('div.hand');
         const betBtns = [10, 50, 100].map((v) => {
           const b = el('button.bar-btn', { text: String(v) });
-          ctx.tap(b, () => { if (phase === 'bet' && state[pi] !== 'ready' && chips[pi] >= v) { bet[pi] = v; ctx.sound('tap'); render(); } });
+          ctx.tap(b, () => { if (phase === 'bet' && state[pi] !== 'ready' && chips[pi] >= v) { bet[pi] = stake[pi] = v; ctx.sound('tap'); render(); } });
           return b;
         });
         const ready = el('button.bar-btn.go', { text: 'Bereit' });
@@ -68,9 +69,9 @@
         dealer = [];
         hands = ctx.players.map(() => []);
         state = ctx.players.map((_, i) => (chips[i] > 0 ? 'bet' : 'out'));
-        bet.forEach((b, i) => { bet[i] = Math.min(b, chips[i]); if (bet[i] < 10) bet[i] = Math.min(10, chips[i]); });
+        bet.forEach((_, i) => { bet[i] = Math.min(stake[i], chips[i]); if (bet[i] < 10) bet[i] = Math.min(10, chips[i]); });
         render();
-        ctx.players.forEach((p, i) => { if (p.cpu && state[i] === 'bet') ctx.after(500 + ctx.rng() * 600, () => { bet[i] = Math.min(chips[i], ctx.rng.pick([10, 50, 50, 100])); setReady(i); }); });
+        ctx.players.forEach((p, i) => { if (p.cpu && state[i] === 'bet') ctx.after(500 + ctx.rng() * 600, () => { bet[i] = stake[i] = Math.min(chips[i], ctx.rng.pick([10, 50, 50, 100])); setReady(i); }); });
         if (state.every((s) => s === 'out')) ctx.finish({ scores: chips.slice(), unit: 'Chips' });
       }
       function setReady(i) {
@@ -87,6 +88,7 @@
         ctx.players.forEach((_, i) => {
           if (state[i] === 'out') return;
           chips[i] -= bet[i];
+          ctx.fx.coins(ctx.bars[i].root, info, { n: 2 + bet[i] / 25, color: ctx.players[i].color });
           hands[i] = [draw(), draw()];
           state[i] = isBJ(hands[i]) ? 'done' : 'play';
         });
@@ -106,6 +108,7 @@
       function doDouble(i) {
         if (hands[i].length !== 2 || chips[i] < bet[i]) return;
         chips[i] -= bet[i]; bet[i] *= 2;
+        ctx.fx.coins(ctx.bars[i].root, info, { n: 4, color: ctx.players[i].color });
         hands[i].push(draw());
         state[i] = total(hands[i]) > 21 ? 'bust' : 'done';
         ctx.sound('drop');
@@ -148,14 +151,20 @@
           return 'verloren −' + bet[i];
         });
         render(res);
-        ctx.sound('good');
+        const lucky = res.map((r, i) => (/^(gewonnen|Black)/.test(r) ? i : -1)).filter((i) => i >= 0);
+        lucky.forEach((i) => {
+          ctx.fx.coins(info, ctx.bars[i].root, { n: 4 + bet[i] / 20, color: '#ffc81c' });
+          ctx.after(500, () => { ctx.fx.pop(ui[i].box, res[i].replace('gewonnen ', ''), { size: 34, color: '#ffe14a', ms: 1500 }); if (isBJ(hands[i])) ctx.fx.burst(ui[i].box, { n: 34, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[i].color], speed: 400, size: 9 }); });
+        });
+        ctx.sound(lucky.length ? 'good' : 'bad');
         ctx.after(2800, () => {
           if (round >= ROUNDS || chips.every((c) => c <= 0)) ctx.finish({ scores: chips.slice(), unit: 'Chips' });
           else startBetting();
         });
       }
 
-      function render(results) {
+      const render = ctx.fx.cards(paint, () => dealerBox);
+      function paint(results) {
         CardTable.showCards(dealerBox, dealer);
         info.textContent = 'Runde ' + round + ' von ' + ROUNDS + (dealer.length && dealer.every((c) => c.up) ? ' · Bank: ' + total(dealer) : '');
         ctx.setActive(null);
@@ -246,7 +255,7 @@
         render();
         nextBetter(true);
       }
-      function pay(i, amt) { const a = Math.min(amt, chips[i]); chips[i] -= a; paid[i] += a; pot += a; }
+      function pay(i, amt) { const a = Math.min(amt, chips[i]); chips[i] -= a; paid[i] += a; pot += a; if (a) ctx.fx.coins(ctx.bars[i].root, potEl, { n: 1 + a / 10, color: ctx.players[i].color }); }
       function betAct(i, a) {
         if (a === 'fold') { state[i] = 'fold'; ctx.sound('bad'); }
         if (a === 'call') { pay(i, need - paid[i]); ctx.sound('tap'); }
@@ -296,7 +305,7 @@
           const best = Math.max(...cands.map((i) => total(hands[i])));
           const win = cands.filter((i) => total(hands[i]) === best);
           const share = Math.floor(pot / win.length);
-          win.forEach((i) => { chips[i] += share; });
+          win.forEach((i) => { chips[i] += share; ctx.fx.coins(potEl, ctx.bars[i].root, { n: 10, color: '#ffc81c' }); ctx.after(560, () => { ctx.fx.pop(ui[i].box, '+' + share, { size: 36, color: '#ffe14a', ms: 1400 }); ctx.fx.burst(ui[i].box, { n: 20, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[i].color], speed: 340, size: 8 }); }); });
           res = win.map((i) => ctx.players[i].name).join(' & ') + ' gewinnt ' + pot + ' Chips';
           pot -= share * win.length;
           ctx.sound('good');
@@ -310,7 +319,8 @@
         });
       }
 
-      function render(reveal) {
+      const render = ctx.fx.cards(paint, () => potEl);
+      function paint(reveal) {
         potEl.textContent = 'Topf: ' + pot;
         info.textContent = 'Runde ' + round + ' von ' + ROUNDS + (phase === 'bet' ? ' · Einsatz ' + need : '');
         ctx.setActive(phase === 'bet' ? turn : null);

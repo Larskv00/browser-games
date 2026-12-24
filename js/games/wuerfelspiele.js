@@ -142,7 +142,7 @@
     start(ctx) {
       const n = ctx.players.length;
       const count = ctx.players.map(() => 5);
-      let dice = [], turn = ctx.rng.int(n), bid = null, bidder = -1, reveal = false, busy = false;
+      let dice = [], turn = ctx.starter(), bid = null, bidder = -1, reveal = false, busy = false;
       const draft = ctx.players.map(() => ({ q: 1, f: 2 }));
       const peeking = ctx.players.map(() => false);
       const alive = (i) => count[i] > 0;
@@ -200,6 +200,9 @@
         render(have);
         ctx.toast((have >= bid.q ? 'Stimmt! ' : 'Geblufft! ') + ctx.players[loser].name + ' verliert einen Würfel', 2200);
         ctx.sound(have >= bid.q ? 'bad' : 'good');
+        // Treffer nacheinander zählen, dann den Verlierer zeigen
+        revealEl.querySelectorAll('.hit').forEach((d, i) => { d.style.animationDelay = i * 130 + 'ms'; ctx.after(i * 130, () => { ctx.fx.burst(d, { n: 6, kind: 'star', colors: ['#ffe14a', '#fff'], speed: 170, size: 6 }); ctx.sound('tap'); }); });
+        ctx.after(1300, () => { ctx.fx.shake(ctx.bars[loser].inner); ctx.fx.pop(ctx.bars[loser].root, '−1 🎲', { size: 38, color: '#ff8a9a', ms: 1500 }); ctx.sound('boom'); });
         ctx.after(3600, () => {
           const left = ctx.players.map((_, i) => i).filter(alive);
           if (left.length <= 1) { ctx.finish({ winners: left, scores: count.slice(), unit: 'Würfel' }); return; }
@@ -293,7 +296,7 @@
       const n = ctx.players.length;
       const pos = ctx.players.map(() => ({}));
       const owner = {};
-      let turn = ctx.rng.int(n), temp = {}, dice = [], options = [], phase = 'roll', busy = false, rolls = 0;
+      let turn = ctx.starter(), temp = {}, dice = [], options = [], phase = 'roll', busy = false, rolls = 0;
 
       const board = el('div.gs-board');
       ctx.center.appendChild(board);
@@ -334,6 +337,8 @@
           render(true);
           ctx.toast('Pech! ' + ctx.players[turn].name + ' verliert den Zug', 1600);
           ctx.sound('bad');
+          ctx.fx.shake(board, true);
+          Object.entries(temp).forEach(([s, v]) => ctx.fx.burst(cols[s].cells[v], { n: 10, colors: ['#ffffff', ctx.players[turn].color, '#8a8f9a'], speed: 220, size: 6 }));
           busy = true;
           ctx.after(1900, () => { busy = false; endTurn(); });
           return;
@@ -350,12 +355,15 @@
         if (ctx.players[turn].cpu) ctx.after(800, () => (cpuStop() ? doStop() : doRoll()));
       }
       function doStop() {
+        if (Object.values(temp).length) ctx.sound('drop');
         Object.entries(temp).forEach(([s, v]) => {
           pos[turn][s] = v;
           if (v >= HEIGHTS[s]) {
             owner[s] = turn;
             ctx.players.forEach((_, i) => { if (i !== turn) delete pos[i][s]; });
-            ctx.sound('good');
+            ctx.sound('win');
+            const who = turn;
+            ctx.after(120, () => { ctx.fx.burst(cols[s].cells[HEIGHTS[s]], { n: 36, kind: 'star', colors: [ctx.players[who].color, '#ffe14a', '#fff'], speed: 380, size: 9 }); ctx.fx.pop(cols[s].col, 'Gipfel ' + s + '!', { rot: ctx.seatRot(who), size: 34, color: '#ffe14a', ms: 1500 }); });
           }
         });
         if (claimed(turn) >= 3) { temp = {}; render(); ctx.finish({ winners: [turn], scores: ctx.players.map((_, i) => claimed(i)), unit: 'Spalten' }); return; }
@@ -378,7 +386,9 @@
         return keys.length === 3 && (gained >= 4 || rolls >= 4);
       }
 
-      function render(fresh) {
+      // Kletterer gleiten von Feld zu Feld
+      const render = (fresh) => ctx.fx.flip(board, () => paint(fresh), { sel: '.gs-peg' });
+      function paint(fresh) {
         for (let s = 2; s <= 12; s++) {
           const { col, cells } = cols[s];
           col.classList.toggle('owned', owner[s] != null);
@@ -386,8 +396,8 @@
           for (let k = 1; k <= HEIGHTS[s]; k++) {
             const c = cells[k];
             const marks = [];
-            ctx.players.forEach((p, i) => { if (pos[i][s] === k) marks.push(el('span.gs-peg', { style: { background: p.color } })); });
-            if (temp[s] === k) marks.push(el('span.gs-peg.temp', { style: { borderColor: ctx.players[turn].color } }));
+            ctx.players.forEach((p, i) => { if (pos[i][s] === k) marks.push(el('span.gs-peg', { 'data-id': i + '-' + s, style: { background: p.color } })); });
+            if (temp[s] === k) marks.push(el('span.gs-peg.temp', { 'data-id': 't' + s, style: { borderColor: ctx.players[turn].color } }));
             c.replaceChildren(...marks);
           }
         }
@@ -435,10 +445,10 @@
     start(ctx) {
       const grid = Array.from({ length: N }, () => Array(N).fill(null));
       for (let c = 0; c < N; c++) {
-        grid[N - 1][c] = { p: 0, top: 6, north: 2, east: 3 };
-        grid[0][c] = { p: 1, top: 6, north: 5, east: 4 };
+        grid[N - 1][c] = { p: 0, top: 6, north: 2, east: 3, id: 'a' + c };
+        grid[0][c] = { p: 1, top: 6, north: 5, east: 4, id: 'b' + c };
       }
-      let turn = 0, sel = null, busy = false, lastMove = null;
+      let turn = ctx.starter() % 2, sel = null, busy = false, lastMove = null, tipDir = null;
       const fwd = (p) => (p === 0 ? -1 : 1);
       const goalRow = (p) => (p === 0 ? 0 : N - 1);
       const inB = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
@@ -509,7 +519,10 @@
       });
 
       function play(m) {
-        const lost = apply(grid, m);
+        const me = grid[m.r][m.c], lost = apply(grid, m);
+        const hits = lost.map(([r, c]) => [cells[r * N + c], ctx.players[r === m.r1 && c === m.c1 ? me.p : 1 - me.p].color]);
+        ctx.after(210, () => hits.forEach(([cell, col]) => { ctx.fx.burst(cell, { n: 26, kind: 'shard', colors: [col, '#fff', Art.darker(col, 0.3)], speed: 340, size: 9 }); ctx.fx.shake(board); }));
+        tipDir = m.jump ? null : [m.dr, m.dc];
         lastMove = [m.r1, m.c1];
         sel = null;
         ctx.sound(lost.length ? 'boom' : 'drop');
@@ -553,8 +566,15 @@
           cell.classList.toggle('target', targets.some((m) => m.r1 === r && m.c1 === c));
           cell.classList.toggle('sel', !!sel && sel[0] === r && sel[1] === c);
           cell.classList.toggle('last', !!lastMove && lastMove[0] === r && lastMove[1] === c);
-          cell.replaceChildren(...(d ? [D.dieEl(d.top, { color: ctx.players[d.p].color })] : []));
+          const die = d && D.dieEl(d.top, { color: ctx.players[d.p].color });
+          if (die && tipDir && lastMove[0] === r && lastMove[1] === c && die.animate && !Fx.calm()) {
+            // über die Kante kippen
+            const [dr, dc] = tipDir, ax = dr ? 'rotateX(' + dr * 90 + 'deg)' : 'rotateY(' + -dc * 90 + 'deg)';
+            die.animate([{ transform: 'translate(' + -dc * 100 + '%,' + -dr * 100 + '%) perspective(300px) ' + ax }, { transform: 'translate(' + -dc * 40 + '%,' + -dr * 40 + '%) perspective(300px) scale(1.15) ' + ax.replace(/90/, '35'), offset: 0.6 }, { transform: 'none' }], { duration: 230, easing: 'ease-in' });
+          }
+          cell.replaceChildren(...(die ? [die] : []));
         });
+        tipDir = null;
         ctx.setActive(turn);
         ctx.players.forEach((p, i) => {
           ctx.setScore(i, countDice(grid, i) + ' 🎲');

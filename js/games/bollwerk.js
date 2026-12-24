@@ -11,6 +11,8 @@
     schuetze: { name: 'Schütze', icon: '🏹', cost: 40, hp: 26, dmg: 7, range: 15, speed: 7, r: 1.4 },
   };
   const TOWER = { cost: 60, hp: 140, dmg: 11, range: 20 };
+  const WALL = 0.3; // so viel Schaden kommt durch die Burgmauer
+  const KEEP = { dmg: 9, range: 14 }; // die Burg wehrt sich selbst
   const BOSS_AT = 300, END_AT = 540;
 
   Table.register({
@@ -35,13 +37,13 @@
       const n = ctx.players.length;
       const ar = Arena.canvas(ctx.center, ctx, H, W);
       const sides = SIDES[n];
-      let time = 0, done = false, boss = null, bossWarned = false;
+      let time = 0, done = false, flip = false, boss = null, bossWarned = false;
       const units = [], towers = [], shots = [];
 
       const pl = ctx.players.map((p, pi) => {
         const [x, y] = BASES[sides[pi]];
         const base = { kind: 'base', owner: pi, x, y, hp: 600, max: 600, r: 5 };
-        const s = { pi, base, gold: 70, lvl: 1, target: (pi + 1) % n, cpu: p.cpu, color: p.color, alive: true, bossDmg: 0, cpuT: 1 + pi * 0.3, btn: {} };
+        const s = { pi, base, gold: 70, lvl: 1, target: (pi + 1) % n, cpu: p.cpu, color: p.color, alive: true, bossDmg: 0, cpuT: 1 + ctx.rng() * 1.5, btn: {} };
         const mk = (key, text, fn) => {
           const b = el('button.bw-btn', { html: Sym.rich(text).replace(/&lt;(\/?small)>/g, '<$1>') });
           ctx.bars[pi].controls.appendChild(b);
@@ -114,9 +116,14 @@
       function cpuThink(s) {
         const threat = units.some((u) => u.owner !== s.pi && Math.hypot(u.x - s.base.x, u.y - s.base.y) < 30) || (boss && Math.hypot(boss.x - s.base.x, boss.y - s.base.y) < 35);
         const nTow = towers.filter((t) => t.owner === s.pi).length;
-        const weakest = enemiesOf(s.pi).sort((a, b) => a.base.hp - b.base.hp)[0];
-        if (weakest) s.target = weakest.pi;
-        if (threat && nTow < 4 && s.gold >= 60 && ctx.rng() < 0.6) return buyTower(s);
+        // Ziel nur ab und zu wechseln: angeschlagene Burgen locken, aber niemand soll von allen zugleich angegriffen werden
+        if (time > (s.nextAim || 0) || !pl[s.target].alive) {
+          s.nextAim = time + 18 + ctx.rng() * 14;
+          const rate = (o) => o.base.hp / 600 + 0.55 * pl.filter((q) => q !== s && q.alive && q.target === o.pi).length + ctx.rng() * 0.35;
+          const pick = enemiesOf(s.pi).map((o) => [rate(o), o.pi]).sort((a, b) => a[0] - b[0])[0];
+          if (pick) s.target = pick[1];
+        }
+        if (nTow < (threat ? 4 : time > 60 ? 2 : 1) && s.gold >= 60 && ctx.rng() < 0.6) return buyTower(s);
         if (s.lvl < 3 && time > 50 * s.lvl && s.gold >= 80 * s.lvl) return upgrade(s);
         if (s.gold >= 40 && ctx.rng() < 0.6) buy(s, ctx.rng() < 0.55 ? 'krieger' : 'schuetze');
       }
@@ -135,7 +142,12 @@
       }
 
       function damage(b, amount, from) {
+        const lived = b.hp > 0;
+        if (b.kind === 'base' && from >= 0) amount *= WALL;
         b.hp -= amount;
+        const col = b.owner >= 0 ? pl[b.owner].color : '#c03cff';
+        if (lived && b.hp <= 0 && b.kind !== 'base' && b.kind !== 'boss') ar.spark(b.x, b.y, { n: b.kind === 'tower' ? 22 : 9, colors: [col, '#ffffff', '#8a8478'], speed: b.kind === 'tower' ? 300 : 170, size: 6 });
+        else if (b.kind === 'base' && lived && time - (b.hit || 0) > 0.35) { b.hit = time; ar.spark(b.x, b.y, { n: 6, colors: ['#ffb01c', '#fff', '#8a8478'], speed: 180, size: 6 }); }
         if (b.kind === 'boss' && from != null && from >= 0) pl[from].bossDmg += amount;
         if (b.kind === 'base' && b.hp <= 0) fall(b.owner);
       }
@@ -145,6 +157,8 @@
         if (!s.alive) return;
         s.alive = false; s.base.hp = 0;
         ctx.sound('boom');
+        ar.spark(s.base.x, s.base.y, { n: 70, kind: 'shard', colors: [s.color, '#b8b0a0', '#ffb01c', '#fff'], speed: 480, size: 11, life: 1.1, glow: 130, ring: 120 });
+        ctx.fx.shake(ar.cv || ctx.center, true);
         ctx.toast('Die Burg von ' + ctx.players[pi].name + ' ist gefallen!', 1600);
         units.forEach((u) => { if (u.owner === pi) u.hp = 0; });
         towers.forEach((t) => { if (t.owner === pi) t.hp = 0; });
@@ -174,12 +188,24 @@
         const d = Math.hypot(foe.x - u.x, foe.y - u.y) - (foe.r || 0);
         if (d > u.range) {
           const a = Math.atan2(foe.y - u.y, foe.x - u.x);
-          u.x += Math.cos(a) * u.speed * dt; u.y += Math.sin(a) * u.speed * dt;
+          // Wege sind verschieden lang; das Tempo gleicht das aus, damit kein Platz am Tisch besser liegt
+          const own = pl[u.owner].base, aim = pl[u.target].base, v = u.speed * V.clamp(Math.hypot(own.x - aim.x, own.y - aim.y) / 84, 0.8, 1.6);
+          u.x += Math.cos(a) * v * dt; u.y += Math.sin(a) * v * dt;
         } else if (u.cool <= 0) {
           u.cool = 1;
           if (u.type === 'schuetze') shots.push({ x: u.x, y: u.y, tx: foe.x, ty: foe.y, t: 0.25, c: pl[u.owner].color });
           damage(foe, u.dmg, u.owner);
         }
+      }
+
+      function stepKeep(b, dt) {
+        b.cool = (b.cool || 0) - dt;
+        if (b.cool > 0) return;
+        const foe = nearestFoe(b, KEEP.range);
+        if (!foe || foe.kind === 'base') return;
+        b.cool = 1;
+        shots.push({ x: b.x, y: b.y - 3, tx: foe.x, ty: foe.y, t: 0.25, c: '#ffe9b0' });
+        damage(foe, KEEP.dmg, b.owner);
       }
 
       function stepTower(t, dt) {
@@ -201,12 +227,20 @@
           if (d < bd) { bd = d; foe = b; }
         }
         if (!foe) return;
+        // die Burg, auf die er zuläuft, wird ausgelost und wechselt, damit kein Platz im Vorteil ist
+        const alive = pl.filter((s) => s.alive);
+        if (boss.goal == null || !pl[boss.goal].alive || time > boss.until) {
+          const other = alive.filter((s) => s.pi !== boss.goal);
+          boss.goal = ctx.rng.pick(other.length ? other : alive).pi; boss.until = time + 26;
+        }
         if (bd > 5) {
-          const a = Math.atan2(foe.y - boss.y, foe.x - boss.x);
-          boss.x += Math.cos(a) * 4.5 * dt; boss.y += Math.sin(a) * 4.5 * dt;
+          const goal = pl[boss.goal].base, a = Math.atan2(goal.y - boss.y, goal.x - boss.x);
+          const v = 4.5 * Math.hypot(goal.x - W / 2, goal.y - H / 2) / 50;
+          boss.x += Math.cos(a) * v * dt; boss.y += Math.sin(a) * v * dt;
         } else if (boss.cool <= 0) {
           boss.cool = 1;
           // Flächenschaden
+          ar.spark(boss.x, boss.y, { n: 24, colors: ['#c03cff', '#ff5aa0', '#fff'], speed: 320, size: 8, ring: 90 });
           allTargets().forEach((b) => { if (b !== boss && b.hp > 0 && Math.hypot(b.x - boss.x, b.y - boss.y) - (b.r || 0) < 8) damage(b, 30, -1); });
           ctx.sound('boom');
         }
@@ -299,12 +333,17 @@
           ctx.toast('👹 Der Endboss ist da!', 1600);
           ctx.sound('boom');
         }
-        units.forEach((u) => { if (u.hp > 0) stepUnit(u, dt); });
+        // Reihenfolge abwechseln, sonst schlägt immer derselbe zuerst zu
+        flip = !flip;
+        for (let i = 0; i < units.length; i++) { const u = units[flip ? i : units.length - 1 - i]; if (u.hp > 0) stepUnit(u, dt); }
         towers.forEach((t) => { if (t.hp > 0) stepTower(t, dt); });
+        pl.forEach((s) => { if (s.alive) stepKeep(s.base, dt); });
         if (boss && boss.hp > 0) stepBoss(dt);
         if (boss && boss.hp <= 0 && !boss.dead) {
           boss.dead = true;
           const best = pl.slice().sort((a, b) => b.bossDmg - a.bossDmg)[0];
+          ar.spark(boss.x, boss.y, { n: 90, kind: 'star', colors: ['#c03cff', '#ffe14a', '#fff', ctx.players[best.pi].color], speed: 560, size: 12, life: 1.3, glow: 150, ring: 150 });
+          ctx.fx.shake(ar.cv || ctx.center, true);
           ctx.toast('Der Endboss ist besiegt! Bonus für ' + ctx.players[best.pi].name, 2000);
           ctx.sound('win');
         }

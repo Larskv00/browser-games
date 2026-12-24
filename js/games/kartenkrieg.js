@@ -65,7 +65,8 @@
         return box;
       });
 
-      function render() {
+      const render = ctx.fx.cards(paint, (pi) => potEl);
+      function paint() {
         hands.forEach((h, pi) => showCards(handBoxes[pi], h, { faceUp: open[pi] }));
         slots.forEach((s, pi) => {
           const c = played[pi];
@@ -99,6 +100,7 @@
         pot.push(...played);
         if (best.length === 1) {
           won[best[0]] += pot.length;
+          ctx.fx.pop(slots[best[0]], '+' + pot.length, { rot: ctx.seatRot(best[0]), size: 34, color: '#ffe14a' });
           ctx.fx.burst(slots[best[0]], { n: 20, kind: 'star', colors: [ctx.players[best[0]].color, '#fff', '#ffe14a'], size: 8, speed: 320 });
           slots[best[0]].classList.add('win');
           ctx.sound('good');
@@ -178,11 +180,13 @@
         return box;
       });
 
-      function render() {
+      const render = ctx.fx.cards(paint, () => info);
+      function paint() {
         hands.forEach((h, pi) => showCards(handBoxes[pi], h, {
           cls: (node, c) => { if (center.some((s) => fits(c, top(s)))) node.classList.add('hint'); },
         }));
-        centerEls.forEach((e, k) => { const c = C.cardEl(top(center[k])); c.classList.add('deal'); e.replaceChildren(c); });
+        // die Karte darunter bleibt liegen, bis die neue gelandet ist
+        centerEls.forEach((e, k) => e.replaceChildren(...center[k].slice(-2).map((c) => C.cardEl(c))));
         info.textContent = '';
         ctx.players.forEach((_, i) => { ctx.setScore(i, left(i)); ctx.setStatus(i, 'noch ' + left(i) + ' Karten'); });
       }
@@ -198,6 +202,7 @@
         lastPlay = performance.now();
         ctx.sound('drop');
         render();
+        ctx.after(300, () => ctx.fx.burst(centerEls[k], { n: 9, colors: [ctx.players[pi].color, '#ffffff'], speed: 230, size: 6 }));
         if (left(pi) === 0) {
           ctx.finish({ winners: [pi], scores: ctx.players.map((_, i) => played[i]), unit: 'gelegt' });
         }

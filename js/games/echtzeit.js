@@ -145,6 +145,8 @@
       function kill(s) {
         s.alive = false;
         ctx.sound('boom');
+        ar.spark(s.x, s.y, { n: 46, colors: [s.color, '#ffffff', '#ffe14a'], speed: 460, size: 8, life: 0.8, glow: 80, ring: 90 });
+        ctx.fx.shake(ar.cv || ctx.center);
         snakes.forEach((o) => { if (o.alive) { score[o.pi]++; ctx.setScore(o.pi, score[o.pi]); } });
         ctx.setStatus(s.pi, 'Ausgeschieden');
         const alive = snakes.filter((o) => o.alive);
@@ -185,6 +187,8 @@
           if (Math.hypot(p.x - s.x, p.y - s.y) < 4) {
             powers.splice(i, 1);
             ctx.sound('good');
+            ar.spark(p.x, p.y, { n: 18, kind: 'star', colors: ['#ffe14a', '#fff', s.color], speed: 260, size: 7, ring: 50 });
+            ar.pop(p.x, p.y, p.text, { rot: ctx.seatRot(s.pi), size: 24, color: '#ffe14a' });
             if (p.k === 'fast') s.fx.fast = 4;
             if (p.k === 'ghost') s.fx.ghost = 3.5;
             if (p.k === 'slow') snakes.forEach((o) => { if (o !== s) o.fx.slow = 4; });
@@ -347,6 +351,8 @@
           ctx.sound('good');
           stage.classList.add('won');
           stage.style.setProperty('--pc', ctx.players[pi].color);
+          ctx.fx.burst(stage, { n: 30, kind: 'star', colors: [ctx.players[pi].color, '#ffe14a', '#fff'], speed: 420, size: 9, ring: 90 });
+          ctx.fx.pop(btns[pi], '+1', { size: 38, color: '#b8ff9a' });
           ctx.setStatus(pi, 'Erster! +1');
           btns[pi].classList.add('ok');
           ctx.after(500, () => btns[pi].classList.remove('ok'));
@@ -355,6 +361,7 @@
           return;
         } else {
           score[pi]--;
+          ctx.fx.shake(ctx.bars[pi].inner); ctx.fx.pop(btns[pi], '−1', { size: 38, color: '#ff9a9a' });
           lock[pi] = performance.now() + 1500;
           ctx.sound('bad');
           ctx.setStatus(pi, 'Falsch! −1');

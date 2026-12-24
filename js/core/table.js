@@ -166,6 +166,9 @@
         shake: Fx.shake, bump: Fx.bump,
         banner(text, sub, ms) { Fx.banner(stage, text, sub, players.length > 1, ms); },
         flip: Fx.flip,
+        /** Zeichenfunktion eines Kartenspiels umhüllen, damit Karten fliegen (siehe Fx.cards). */
+        cards: (draw, deck) => Fx.cards(stage, draw, deck),
+        coins: (a, b, o) => Fx.coins(stage, a, b, o),
       },
       el,
       get over() { return over; },

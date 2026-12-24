@@ -146,6 +146,7 @@
           lastT = now;
           st.add(pts.points);
           msg = pts.text || '';
+          if (streak > 2) st.ctx.fx.pop(st.body, '+' + pts.points, { rot: st.zone.rot, size: Math.min(46, 20 + streak * 3), color: '#ffe14a' });
           st.ctx.sound(streak >= 3 ? 'good' : 'drop');
         } else { flash = loc; st.ctx.sound('bad'); }
       }

@@ -44,7 +44,7 @@
       const safeSet = new Set();
       if (cfg.safe) for (let sIdx = 0; sIdx < 4; sIdx++) { safeSet.add(B.start(sIdx)); safeSet.add((B.start(sIdx) + B.Q - 3 + T) % T); safeSet.add((B.start(sIdx) + 7) % T); }
       let walkers = [];
-      let turn = ctx.rng.int(n), values = [], vSel = 0, phase = 'roll', tries = 0, doublesRun = 0, busy = false, lastPiece = null, fresh = false;
+      let turn = ctx.starter(), values = [], vSel = 0, phase = 'roll', tries = 0, doublesRun = 0, busy = false, lastPiece = null, fresh = false;
       let shownDice = [];
 
       const glob = (pi, prog) => (prog >= 0 && prog < T ? (B.start(seat[pi]) + prog) % T : -1);
@@ -168,6 +168,8 @@
         if (pr - T < L) return B.home[sIdx][pr - T];
         return [c - 0.5 + [-0.5, 0.5, 0, 0][sIdx] * 0.9, c - 0.5 + [0.9, 0, -0.9, 0][sIdx] * 0.9 + (sIdx % 2 ? (k - 1.5) * 0.35 : 0)];
       }
+      /** Feld [x, y] des Bretts als Punkt der Bühne. */
+      const mark = ([x, y]) => { const p = new DOMPoint(x + 0.5, y + 0.5).matrixTransform(svg.getScreenCTM()), b = ctx.stage.getBoundingClientRect(); return [p.x - b.left, p.y - b.top]; };
       function render() {
         layer.replaceChildren();
         const movable = new Set();
@@ -295,10 +297,13 @@
         if (m.capture.length) {
           m.capture.forEach((o) => { walkers.push({ pi: o.pi, k: o.k, pts: [posOf(o.pi, o.k)], late: pts.length }); pieces[o.pi][o.k] = -1; });
           ctx.sound('boom');
+          const spot = posOf(pi, m.k), col = ctx.players[m.capture[0].pi].color;
+          ctx.after(Math.min(1400, pts.length * 90), () => { ctx.fx.burst(mark(spot), { n: 28, kind: 'shard', colors: [col, '#fff', '#ffe14a'], speed: 360, size: 8, glow: 60 }); ctx.fx.shake(svg); });
           ctx.toast(ctx.players[pi].name + ' schlägt ' + ctx.players[m.capture[0].pi].name + (cfg.captureBonus ? ' (+' + cfg.captureBonus + ')' : ''), 1300);
           if (cfg.captureBonus) values.push({ n: cfg.captureBonus, bonus: true });
         } else ctx.sound(m.to === 0 ? 'good' : 'tap');
         if (cfg.homeBonus && m.to === GOAL) { values.push({ n: cfg.homeBonus, bonus: true }); ctx.toast(ctx.players[pi].name + ': Figur im Ziel (+' + cfg.homeBonus + ')', 1200); ctx.sound('good'); }
+        if (cfg.goalInside ? m.to === GOAL : m.to >= T && was < T) { const spot = posOf(pi, m.k); ctx.after(Math.min(1400, pts.length * 90), () => ctx.fx.burst(mark(spot), { n: 30, kind: 'star', colors: [ctx.players[pi].color, '#ffe14a', '#fff'], speed: 340, size: 8 })); }
         if (done(pi)) { phase = 'over'; render(); finish(pi); return; }
         if (!values.length || !anyLegal(pi)) {
           values = [];
@@ -439,7 +444,7 @@
       const n = ctx.players.length;
       const pos = ctx.players.map(() => [0, 0]); // Fortschritt 0..T (T = Station)
       const skip = ctx.players.map(() => 0);
-      let turn = ctx.rng.int(n), die = 0, phase = 'roll', busy = false, fresh = false;
+      let turn = ctx.starter(), die = 0, phase = 'roll', busy = false, fresh = false;
 
       const svg = Brett.svg('-0.6 -0.6 ' + (W + 1.2) + ' ' + (H + 1.2), 'sp-board');
       // Raumstation: Ring aus Metallplatten mit Lampen
@@ -477,24 +482,33 @@
         return { box, roll };
       });
       const canMove = (pi, k) => pos[pi][k] < T;
+      const flights = []; // Raketen, die nach dem Zeichnen noch fliegen: { pi, k, from }
+      const xy = (pi, k, pr) => (pr >= T ? [W / 2 - 1.2 + pi * 0.8, H / 2 - 1.5 + k * 0.5] : [track[pr][0] + 0.5, track[pr][1] + 0.5]);
 
       function render() {
         layer.replaceChildren();
-        const stacks = {};
+        const stacks = {}, crowd = {};
+        pos.forEach((l) => l.forEach((pr) => { crowd[pr] = (crowd[pr] || 0) + 1; }));
         ctx.players.forEach((p, pi) => pos[pi].forEach((pr, k) => {
           let x, y;
           if (pr >= T) { x = W / 2 - 1.2 + pi * 0.8; y = H / 2 - 1.5 + k * 0.5; }
           else { [x, y] = track[pr]; x += 0.5; y += 0.5; }
-          const key = x + ',' + y;
-          const idx = stacks[key] = (stacks[key] || 0) + 1;
-          const ang = (idx - 1) * 1.6;
-          const ox = pr >= T ? 0 : Math.cos(ang) * 0.24 * (idx > 1 ? 1 : 0), oy = pr >= T ? 0 : Math.sin(ang) * 0.24 * (idx > 1 ? 1 : 0);
+          // mehrere Raketen auf einem Feld stehen kleiner im Kreis
+          const idx = stacks[pr] = (stacks[pr] || 0) + 1, all = pr >= T ? 1 : crowd[pr], ang = (idx - 1) * 2 * Math.PI / all - Math.PI / 2;
+          const ring = all < 2 ? 0 : 0.2 + Math.min(0.16, all * 0.03), size = all < 2 ? 1 : Math.max(0.5, 0.86 - all * 0.07);
+          const ox = Math.cos(ang) * ring, oy = Math.sin(ang) * ring;
           const mov = phase === 'move' && pi === turn && canMove(pi, k) && !p.cpu;
           layer.appendChild(s('g', { class: 'sp-rocket' + (mov ? ' movable' : ''), 'data-piece': pi + ':' + k, transform: 'translate(' + (x + ox) + ' ' + (y + oy) + ')' },
-            s('circle', { r: 0.45, class: 'rc-hit' }),
-            Kit.rocket(svg, 0.36, p.color, 'sp-body'),
-            s('text', { y: 0.1, class: 'sp-k', text: String(k + 1) })));
+            s('g', { transform: 'scale(' + size + ')' },
+              s('circle', { r: 0.45, class: 'rc-hit' }),
+              Kit.rocket(svg, 0.36, p.color, 'sp-body'),
+              s('text', { y: 0.1, class: 'sp-k', text: String(k + 1) }))));
         }));
+        flights.splice(0).forEach(({ pi, k, from }) => {
+          const to = pos[pi][k], st = to >= from ? 1 : -1, pts = [];
+          if (Math.abs(to - from) > 12) pts.push(xy(pi, k, from), xy(pi, k, to)); else for (let q = from; q !== to + st; q += st) pts.push(xy(pi, k, q));
+          Brett.walk(layer.querySelector('[data-piece="' + pi + ':' + k + '"]'), pts, { ms: pts.length > 2 ? 110 : 480, hop: pts.length > 2 ? 0.12 : 0.9 });
+        });
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           ctx.setScore(pi, pos[pi].filter((x) => x >= T).length + '/2');
@@ -529,12 +543,14 @@
         return best;
       }
       function bump(at) {
-        ctx.players.forEach((_, o) => { if (o === turn) return; pos[o].forEach((op, k) => { if (op === at && at > 0) { pos[o][k] = Math.max(0, op - 5); ctx.toast(ctx.players[o].name + ' wird zurückgeschoben', 1100); ctx.sound('boom'); } }); });
+        ctx.players.forEach((_, o) => { if (o === turn) return; pos[o].forEach((op, k) => { if (op === at && at > 0) { flights.push({ pi: o, k, from: op }); ctx.fx.burst(layer.querySelector('[data-piece="' + o + ':' + k + '"]') || svg, { n: 20, colors: [ctx.players[o].color, '#ffb01c', '#fff'], speed: 320, size: 7, glow: 50 }); pos[o][k] = Math.max(0, op - 5); ctx.toast(ctx.players[o].name + ' wird zurückgeschoben', 1100); ctx.sound('boom'); } }); });
       }
       function move(k) {
         if (!canMove(turn, k)) { ctx.sound('bad'); return; }
         phase = 'anim';
-        let t = Math.min(T, pos[turn][k] + die);
+        const t0 = pos[turn][k];
+        let t = Math.min(T, t0 + die);
+        flights.push({ pi: turn, k, from: t0 });
         pos[turn][k] = t;
         ctx.sound('tap');
         let again = false;
@@ -542,11 +558,14 @@
           if (t < T && ev[t]) {
             const e = ev[t];
             ctx.toast(SP_EVENTS[e].text, 1200, SP_EVENTS[e].bild);
+            const land = t;
+            ctx.fx.burst(layer.querySelector('[data-piece="' + turn + ':' + k + '"]') || svg, { n: 16, kind: 'star', colors: [SP_EVENTS[e].col, '#fff'], speed: 260, size: 7 });
             if (e === 'boost') t = Math.min(T, t + 3);
             if (e === 'hole') t = Math.max(0, t - 4);
             if (e === 'worm') { let j = t + 1; while (j < T && ev[j] !== 'worm') j++; t = j < T ? j : t; }
             if (e === 'meteor') skip[turn] = 1;
             if (e === 'again') again = true;
+            if (t !== land) flights.push({ pi: turn, k, from: land });
             pos[turn][k] = t;
             ctx.sound(e === 'hole' || e === 'meteor' ? 'bad' : 'good');
           }
@@ -558,7 +577,7 @@
         };
         render();
         busy = true;
-        ctx.after(350, () => { busy = false; resolve(); });
+        ctx.after(Math.min(900, 150 + (t - t0) * 110), () => { busy = false; resolve(); });
       }
       function next(again) {
         if (!again) {
@@ -623,7 +642,7 @@
       const PIECES = 3;
       const pieces = ctx.players.map(() => Array(PIECES).fill(null)); // null = Lager
       const barriers = new Set(G.barriers);
-      let turn = ctx.rng.int(n), die = 0, phase = 'roll', sel = -1, options = [], busy = false, fresh = false, lastTo = null;
+      let turn = ctx.starter(), die = 0, phase = 'roll', sel = -1, options = [], busy = false, fresh = false, lastTo = null;
 
       const occupant = (k) => { for (let pi = 0; pi < n; pi++) for (let j = 0; j < PIECES; j++) if (pieces[pi][j] === k) return { pi, j }; return null; };
       function reach(pi, j, d) {
@@ -639,6 +658,22 @@
         else go(startK, d, new Set([startK]));
         return [...out];
       }
+      /** Ein Weg mit genau d Schritten zum Feld k, als Punkte zum Laufen. */
+      function way(pi, j, d, to) {
+        let found = null;
+        const go = (k, left, list) => {
+          if (found) return;
+          if (left === 0) { if (k === to) found = list; return; }
+          if (barriers.has(k) || k === G.castle) return;
+          for (const nb of G.nodes.get(k).adj) if (!list.includes(nb)) go(nb, left - 1, list.concat(nb));
+        };
+        const from = pieces[pi][j];
+        if (from == null) { const e = G.entries[seat[pi]]; go(e, d - 1, [e]); } else go(from, d, [from]);
+        const pts = (found || [to]).map((k) => [G.nodes.get(k).x, G.nodes.get(k).y]);
+        if (from == null) pts.unshift(yardPos(seat[pi], j));
+        return pts;
+      }
+      const runs = []; // Figuren, die nach dem Zeichnen noch laufen
       // Entfernung zur Burg (Blocker kosten extra)
       function dist(k) {
         const D = new Map([[G.castle, 0]]);
@@ -711,6 +746,7 @@
             s('circle', { r: 0.48, class: 'rc-hit' }),
             Kit.shield(svg, 0.42, p.color, 'rc-body')));
         }));
+        runs.splice(0).forEach((q) => Brett.walk(layer.querySelector('[data-piece="' + q.piece + '"]'), q.pts, { ms: q.ms || 120 }));
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           const best = Math.min(...pieces[pi].map((k) => (k == null ? 99 : dist(k))));
@@ -743,24 +779,27 @@
         if (ctx.players[turn].cpu) cpuMove();
       }
       function moveTo(j, k) {
-        const victim = occupant(k);
+        const victim = occupant(k), pts = way(turn, j, die, k), T0 = Math.min(1400, 120 * pts.length), node = cellG.get(k);
+        runs.push({ piece: turn + ':' + j, pts });
         pieces[turn][j] = k;
         lastTo = k;
-        if (victim && victim.pi !== turn) { pieces[victim.pi][victim.j] = null; ctx.toast(ctx.players[turn].name + ' wirft ' + ctx.players[victim.pi].name + ' raus', 1200); ctx.sound('boom'); }
+        if (victim && victim.pi !== turn) { const spot = [G.nodes.get(k).x, G.nodes.get(k).y]; ctx.after(T0, () => { ctx.fx.burst(node, { n: 26, kind: 'shard', colors: [ctx.players[victim.pi].color, '#fff', '#ffe14a'], speed: 340, size: 8, glow: 50 }); ctx.fx.shake(svg); }); pieces[victim.pi][victim.j] = null; runs.push({ piece: victim.pi + ':' + victim.j, pts: [spot, spot, spot, yardPos(seat[victim.pi], victim.j)], ms: Math.max(200, T0 / 2) }); ctx.toast(ctx.players[turn].name + ' wirft ' + ctx.players[victim.pi].name + ' raus', 1200); ctx.sound('boom'); }
         else ctx.sound('tap');
-        if (k === G.castle) { phase = 'over'; render(); ctx.setActive(null); ctx.finish({ winners: [turn], note: ctx.players[turn].name + ' hat die Burg erobert.' }); return; }
+        if (k === G.castle) { phase = 'over'; busy = true; render(); ctx.setActive(null); const w = turn; ctx.after(T0, () => { ctx.sound('boom'); ctx.fx.burst(node, { n: 60, kind: 'star', colors: [ctx.players[w].color, '#ffe14a', '#fff'], speed: 520, size: 11, life: 1.1, glow: 110 }); ctx.fx.shake(svg, true); }); ctx.after(T0 + 700, () => ctx.finish({ winners: [turn], note: ctx.players[turn].name + ' hat die Burg erobert.' })); return; }
         if (barriers.has(k)) {
+          ctx.after(T0, () => ctx.fx.burst(node, { n: 16, colors: ['#ffffff', '#c8c4b8', '#8a8478'], speed: 240, size: 8 }));
           barriers.delete(k);
           phase = 'place'; sel = -1; ctx.sound('good');
           render();
-          if (ctx.players[turn].cpu) { busy = true; ctx.after(700, () => { busy = false; placeBarrier(cpuBarrier()); }); }
+          if (ctx.players[turn].cpu) { busy = true; ctx.after(T0 + 350, () => { busy = false; placeBarrier(cpuBarrier()); }); }
           return;
         }
         busy = true; render();
-        ctx.after(400, () => { busy = false; next(); });
+        ctx.after(T0 + 150, () => { busy = false; next(); });
       }
       function placeBarrier(k) {
         barriers.add(k); ctx.sound('drop'); lastTo = k;
+        ctx.fx.burst(cellG.get(k), { n: 10, colors: ['#ffffff', '#c8c4b8'], speed: 160, size: 6 });
         busy = true; phase = 'wait'; render();
         ctx.after(400, () => { busy = false; next(); });
       }

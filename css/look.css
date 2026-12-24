@@ -172,7 +172,7 @@
 
 /* Gipfelsturm */
 .gs-col { background: #ffffff12; box-shadow: inset 0 0 0 1px #ffffff20; }
-.gs-cell { border-radius: 50%; background: radial-gradient(circle at 40% 30%, #7a4ac0, #2a0f52 70%); box-shadow: inset 0 2px 4px #000a, 0 1px 0 #fff4; }
+.gs-cell { background: radial-gradient(ellipse at 40% 25%, #7a4ac0, #2a0f52 75%); box-shadow: inset 0 2px 4px #000a, 0 1px 0 #fff4; }
 .gs-col.owned .gs-cell { background: radial-gradient(circle at 40% 30%, #fff, var(--oc) 40%, color-mix(in srgb, var(--oc) 45%, #000)); }
 .gs-num { color: #ffe14a; text-shadow: 0 2px 3px #000; font-family: 'Lilita One'; font-weight: 400; }
 .gs-peg { box-shadow: inset -1px -2px 3px #0007, inset 1px 1px 2px #fffa, 0 1px 3px #000; }
@@ -342,7 +342,7 @@
 .stage[data-game="omaha"] .pk-mid { background: radial-gradient(ellipse at 50% 40%, #ffffff28, #0005), var(--tex-feltblue); box-shadow: 0 0 0 10px #17110d, 0 0 0 12px #c9982f, 0 16px 40px #000c, inset 0 0 50px #0009; }
 /* Klopf-Poker */
 .kq-mid { display: flex; align-items: center; justify-content: center; gap: 2cqw; padding: 2.4cqh 2.4cqw; border-radius: 46px; background: radial-gradient(ellipse at 50% 40%, #ffffff28, #0005), var(--tex-feltred); box-shadow: 0 0 0 10px #17110d, 0 0 0 12px #c9982f, 0 16px 40px #000c, inset 0 0 50px #0009; }
-.kq-board { --cw: min(10.4cqw, 18.4cqh); position: relative; width: calc(var(--cw) * 5.9); height: calc(var(--cw) * 4.62); }
+.kq-board { --cw: min(8.6cqw, 18.4cqh); position: relative; width: calc(var(--cw) * 5.9); height: calc(var(--cw) * 4.62); }
 .kq-cards { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, 1fr); place-items: center; }
 .kq-cards .card { position: relative; width: var(--cw); height: auto; aspect-ratio: 5 / 7; cursor: pointer; }
 .kq-cards .card.pick:hover { box-shadow: 0 0 0 3px #fff, 0 0 16px #fff; }
@@ -358,18 +358,18 @@
 .kq-poly.own { stroke-width: 17; stroke-dasharray: none; filter: drop-shadow(0 0 4px #fff); }
 .kq-tip { position: absolute; right: -9%; top: -7%; z-index: 3; display: grid; place-items: center; width: 38%; aspect-ratio: 1; border-radius: 50%; font: 400 calc(var(--cw) * .24)/1 'Lilita One', system-ui; color: #4a2800; background: linear-gradient(#fff3a0, #e8a400); border: 2px solid #fff; box-shadow: 0 2px 5px #000a; clip-path: none !important; opacity: 1 !important; overflow: visible !important; }
 .kq-tip[data-r="1"] { background: linear-gradient(#fff, #a8b2c4); } .kq-tip[data-r="2"] { background: linear-gradient(#ffc890, #b8651c); } .kq-tip[data-r="3"], .kq-tip[data-r="4"] { background: linear-gradient(#cfd6e8, #6a7488); color: #fff; }
-.kq-list { display: grid; gap: 5px; width: min(19cqw, 230px); }
+.kq-list { display: grid; gap: min(5px, 1cqh); width: min(19cqw, 230px); }
 .kq-list.flip { transform: rotate(180deg); }
-.kq-row { display: flex; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 9px; color: #fff; background: #0006; border: 2px solid #ffffff30; font: 700 14px/1.15 system-ui, sans-serif; text-shadow: 0 1px 2px #000; }
+.kq-row { display: flex; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 9px; color: #fff; background: #0006; border: 2px solid #ffffff30; font: 700 clamp(10px, 1.5cqw, 14px)/1.15 system-ui, sans-serif; white-space: nowrap; text-shadow: 0 1px 2px #000; }
 .kq-row.own { background: linear-gradient(180deg, color-mix(in srgb, var(--lc) 80%, #fff), var(--lc) 45%, var(--ld)); border-color: #fff; }
 .kq-row b { font: 400 22px/1 'Lilita One', system-ui; color: #ffe14a; }
-.kq-ic { flex: none; width: 34px; line-height: 0; } .kq-ic svg { width: 100%; }
+.kq-ic { flex: none; width: min(34px, 3.4cqw); line-height: 0; } .kq-ic svg { width: 100%; }
 .kq-name { min-width: 0; } .kq-name small { display: block; font-size: 11px; opacity: .85; }
 @container (max-aspect-ratio: 1.15) {
   .kq-mid { flex-direction: column; padding: 2cqh 3cqw; }
   .kq-board { --cw: min(15cqw, 11cqh); }
-  .kq-list { width: 90cqw; grid-template-columns: repeat(5, 1fr); }
-  .kq-row { flex-direction: column; text-align: center; gap: 2px; padding: 3px; font-size: 12px; }
+  .kq-list { width: 90cqw; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kq-row { flex-direction: column; text-align: center; gap: 2px; padding: 3px; font-size: 12px; white-space: normal; }
 }
 .pk-board .card.slot { background: #0003; border: 2px solid #ffe9a870; }
 .pk-pot, .bj-pot, .kk-pot { font-family: 'Rye', serif; font-weight: 400; color: #ffe27a; text-shadow: 0 2px 0 #4a2a00, 0 0 10px #000a; }

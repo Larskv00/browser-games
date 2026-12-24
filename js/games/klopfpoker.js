@@ -164,12 +164,12 @@
         play(best.h, best.cell);
       }
 
-      function render() {
+      const render = ctx.fx.cards(paint, () => cards);
+      function paint() {
         const v = rate(grid), human = !busy && !done && !ctx.players[turn].cpu;
         cards.replaceChildren(...grid.map((c, i) => {
           const node = C.cardEl(c, true);
           node.dataset.cell = i;
-          if (i === fresh) node.classList.add('swap');
           if (human && pick >= 0) {
             const r = claim(grid, i, hands[turn][pick]);
             node.classList.add('pick');

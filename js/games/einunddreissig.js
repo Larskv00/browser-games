@@ -35,7 +35,7 @@
       start(ctx) {
         const n = ctx.players.length;
         const lives = ctx.players.map(() => 3);
-        let deck, hands, middle, turn = ctx.rng.int(n), knocker = -1, passes = 0, lastTurns = 0;
+        let deck, hands, middle, turn = ctx.starter(), knocker = -1, passes = 0, lastTurns = 0;
         let selMid = null, selHand = null, roundOver = false, busy = false;
         const alive = (i) => lives[i] > 0;
         const open = ctx.players.map(() => false); // wer sich gerade seine Karten ansieht
@@ -155,6 +155,8 @@
           }
           losers.forEach((i) => { lives[i]--; });
           render(true, losers);
+          losers.forEach((i) => ctx.after(500, () => { ctx.fx.shake(ctx.bars[i].inner); ctx.fx.pop(ui[i].box, '−1 ♥', { size: 38, color: '#ff8a9a', ms: 1600 }); }));
+          vals.forEach((v, i) => { if (v === 31 || v === 33) ctx.after(400, () => ctx.fx.burst(ui[i].box, { n: 36, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[i].color], speed: 420, size: 9 })); });
           ctx.sound('bad');
           ctx.toast(losers.map((i) => ctx.players[i].name).join(', ') + ' verliert ein Leben');
           ctx.after(2600, () => {
@@ -168,7 +170,8 @@
           });
         }
 
-        function render(reveal, losers) {
+        const render = ctx.fx.cards(paint, () => mid);
+        function paint(reveal, losers) {
           const showMid = middle.map((c) => c);
           CardTable.showCards(mid, showMid, { faceUp: true, sel: selMid });
           midInfo.textContent = knocker >= 0 ? ctx.players[knocker].name + ' hat geklopft' : 'Mitte';

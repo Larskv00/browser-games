@@ -206,7 +206,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .kk-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 2cqmin; border-radius: 18px; border: 3px solid transparent; }
 .kk-slot.win { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 22%, transparent); }
 .kk-card { position: relative; width: min(18cqw, 30cqh); aspect-ratio: 5 / 7; font-size: min(4.6cqw, 7.8cqh); }
-.kk-card .card { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kk-card .card, .kp-pile .card { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kp-area { display: flex; align-items: center; gap: 8cqmin; }
+.kp-pile { position: relative; width: min(24cqw, 40cqh); aspect-ratio: 5 / 7; font-size: min(6cqw, 10cqh); }
+.kp-info { color: #fff; font-weight: 700; text-shadow: 0 1px 3px #000c; }
 .kk-name { font-weight: 800; color: var(--pc); }
 .kk-pot { flex-basis: 100%; text-align: center; color: #ffd84d; font-weight: 800; min-height: 1.2em; }
 /* 31 */
@@ -290,14 +293,14 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .bl-f .die { width: calc(var(--bar) * .38); }
 .bar-btn.go.bad { opacity: .45; }
 /* Gipfelsturm */
-.gs-board { display: flex; align-items: flex-end; gap: 1.2cqw; height: 94cqh; padding: 1cqh 1cqw; }
-.gs-col { display: flex; flex-direction: column; gap: .5cqh; align-items: center; padding: .6cqh .4cqw; border-radius: 12px; background: #ffffff08; }
+.gs-board { display: flex; align-items: flex-end; gap: min(.5cqw, .6cqh); height: 94cqh; padding: 1cqh 1cqw; }
+.gs-col { display: flex; flex-direction: column; gap: .5cqh; align-items: center; padding: .6cqh min(.4cqw, .5cqh); border-radius: 12px; background: #ffffff08; }
 .gs-col.owned { background: color-mix(in srgb, var(--oc) 40%, transparent); }
-.gs-cell { width: min(6.4cqw, 5.6cqh); aspect-ratio: 1; border-radius: 30%; background: #ffffff12; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px; }
+.gs-cell { width: min(4.1cqw, 7cqh); height: 5.7cqh; border-radius: 3cqh; background: #ffffff12; display: flex; align-items: center; justify-content: center; }
 .gs-col.owned .gs-cell { background: color-mix(in srgb, var(--oc) 55%, #0d1428); }
 .gs-num { font-weight: 900; font-size: min(3cqw, 4cqh); margin-top: .4cqh; }
-.gs-peg { width: 42%; height: 42%; border-radius: 50%; box-shadow: 0 1px 2px #000a; }
-.gs-peg.temp { width: 70%; height: 70%; background: #fff; border: 3px solid; box-sizing: border-box; }
+.gs-peg { flex: none; height: 92%; aspect-ratio: 1; margin: 0 -1.1cqh; border-radius: 50%; box-shadow: 0 1px 2px #000a; }
+.gs-peg.temp { height: 104%; background: #fff; border: 4px solid; box-sizing: border-box; z-index: 1; }
 .gs-dice { display: flex; gap: 4px; }
 .gs-dice .die { width: calc(var(--bar) * .38); }
 .gs-opts { display: flex; gap: 6px; }

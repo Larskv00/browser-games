@@ -23,7 +23,7 @@
       const HOLE = cfg.omaha ? 4 : 2;
       const MAX_HANDS = 15, TURN_SEC = 30;
       const stacks = ctx.players.map(() => 1000);
-      let blinds = [10, 20], handNo = 0, dealer = ctx.rng.int(n);
+      let blinds = [10, 20], handNo = 0, dealer = ctx.starter();
       let deck, hole, board, folded, allin, bet, contrib, cur, minRaise, toAct, acted, street, phase = 'wait', busy = false, turnStart = 0, raiseTo = 0, result = null;
       const eyes = ctx.players.map(() => false);
 
@@ -69,6 +69,7 @@
       function pay(i, amount) {
         const a = Math.min(amount, stacks[i]);
         stacks[i] -= a; bet[i] += a; contrib[i] += a;
+        if (a) ctx.fx.coins(ctx.bars[i].root, potBox, { n: 1 + Math.log2(1 + a / blinds[0]) * 2, color: ctx.players[i].color });
         if (stacks[i] === 0) allin[i] = true;
       }
       function newHand() {
@@ -173,7 +174,7 @@
           ws.forEach((w) => { won[w] += share; });
           won[ws[0]] += pt.amount - share * ws.length;
         });
-        won.forEach((w, i) => { stacks[i] += w; });
+        won.forEach((w, i) => { stacks[i] += w; if (w) cheer(i, w); });
         const winners = won.map((w, i) => (w > 0 ? i : -1)).filter((i) => i >= 0);
         result = { ev, won, winners };
         ctx.sound('win');
@@ -182,10 +183,15 @@
         busy = true;
         ctx.after(4200, () => { busy = false; newHand(); });
       }
+      function cheer(i, w) {
+        ctx.fx.coins(potBox, ctx.bars[i].root, { n: 12, color: '#ffc81c' });
+        ctx.after(600, () => { ctx.fx.pop(ui[i].hand, '+' + w, { size: 40, color: '#ffe14a', ms: 1500 }); ctx.fx.burst(ui[i].hand, { n: 26, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[i].color], speed: 380, size: 8 }); });
+      }
       function awardFold(w) {
         phase = 'show';
         const total = potTotal();
         stacks[w] += total;
+        cheer(w, total);
         result = { won: ctx.players.map((_, i) => (i === w ? total : 0)), winners: [w] };
         ctx.toast(ctx.players[w].name + ' gewinnt ' + total, 1500);
         ctx.sound('good');
@@ -228,7 +234,8 @@
         });
       }
 
-      function render() {
+      const render = ctx.fx.cards(paint, () => info);
+      function paint() {
         // Mitte
         boardBox.replaceChildren(...Array.from({ length: 5 }, (_, k) => {
           const c = board && board[k];
