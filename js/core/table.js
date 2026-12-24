@@ -356,19 +356,22 @@
       stage.style.setProperty('--bar', B + 'px');
       const has = { top: false, bottom: false, left: false, right: false };
       seats.forEach((s) => { has[s.side] = true; });
+      // Schmale Handys: Name und Punkte oben, Karten und Knöpfe darunter
+      const slim = W < 620 && !has.left, Q = slim ? B + 34 : B;
+      stage.classList.toggle('slim', slim);
       // Auf breiten Tischen gehen die Seitenleisten über die volle Höhe, sonst die Leisten unten und oben über die volle Breite
       const tall = has.left && W > H * 1.2, L = tall ? B : 0, R = tall && has.right ? B : 0;
-      center.style.top = (has.top ? B : 0) + 'px';
-      center.style.bottom = (has.bottom ? B : 0) + 'px';
+      center.style.top = (has.top ? Q : 0) + 'px';
+      center.style.bottom = (has.bottom ? Q : 0) + 'px';
       center.style.left = (has.left ? B : 0) + 'px';
       center.style.right = (has.right ? B : 0) + 'px';
       seats.forEach((s) => {
         const r = s.root.style;
         const iw = (s.side === 'left' || s.side === 'right') ? H - (!tall && has.top ? B : 0) - (!tall && has.bottom ? B : 0) : W - L - R;
         s.inner.style.width = iw + 'px';
-        s.inner.style.height = B + 'px';
-        if (s.side === 'bottom') Object.assign(r, { left: L + 'px', right: R + 'px', bottom: '0px', height: B + 'px', top: '', width: '' });
-        if (s.side === 'top') Object.assign(r, { left: L + 'px', right: R + 'px', top: '0px', height: B + 'px', bottom: '', width: '' });
+        s.inner.style.height = (s.side === 'top' || s.side === 'bottom' ? Q : B) + 'px';
+        if (s.side === 'bottom') Object.assign(r, { left: L + 'px', right: R + 'px', bottom: '0px', height: Q + 'px', top: '', width: '' });
+        if (s.side === 'top') Object.assign(r, { left: L + 'px', right: R + 'px', top: '0px', height: Q + 'px', bottom: '', width: '' });
         if (s.side === 'left' || s.side === 'right') {
           Object.assign(r, { top: (!tall && has.top ? B : 0) + 'px', height: iw + 'px', width: B + 'px', bottom: '' });
           r.left = s.side === 'left' ? '0px' : '';
@@ -379,17 +382,17 @@
       });
       stage.style.setProperty('--exx', (tall ? B + 8 : 8) + 'px');
       stage.style.setProperty('--exy', (tall ? B + 8 : 8) + 'px');
-      const cw = W - (has.left ? B : 0) - (has.right ? B : 0), ch = H - (has.top ? B : 0) - (has.bottom ? B : 0);
+      const cw = W - (has.left ? B : 0) - (has.right ? B : 0), ch = H - (has.top ? Q : 0) - (has.bottom ? Q : 0);
       // Logos in den freien Ecken neben dem Spielfeld
       const room = (cw - Math.min(cw, ch * (Themes.get(game.id).ratio || 1))) / 2;
       marks.forEach((m, i) => {
         const w = Math.min(room * 0.72, H * 0.3);
         m.hidden = room < 110 || (i === 1 && players.length < 2);
         Object.assign(m.style, { width: w + 'px', left: '', right: '', top: '', bottom: '' });
-        const off = room * 0.08 + (has.left ? B : 0), up = B + H * 0.02;
+        const off = room * 0.08 + (has.left ? B : 0), up = Q + H * 0.02;
         if (i === 0) Object.assign(m.style, { left: off + 'px', bottom: up + 'px' }); else Object.assign(m.style, { right: off + 'px', top: up + 'px' });
       });
-      scene({ W, H, panels: [{ x: 0, y: 0, w: W, h: H, rot: 0, seat: 0 }], board: { cx: (has.left ? B : 0) + cw / 2, cy: (has.top ? B : 0) + ch / 2, s: Math.min(cw, ch), w: cw, h: ch } }, !ev);
+      scene({ W, H, panels: [{ x: 0, y: 0, w: W, h: H, rot: 0, seat: 0 }], board: { cx: (has.left ? B : 0) + cw / 2, cy: (has.top ? Q : 0) + ch / 2, s: Math.min(cw, ch), w: cw, h: ch } }, !ev);
     }
     relayout();
     ctx.on(window, 'resize', relayout);

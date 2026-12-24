@@ -865,3 +865,18 @@
 .fs-found.late { stroke: #ffffff; stroke-dasharray: 2 1.6; }
 .sb-joker { display: flex; align-items: center; gap: .3em; }
 .sb-joker .sy { font-size: 1.5em; }
+
+/* Schmale Handys: zweizeilige Leisten */
+.slim .bar-inner { flex-wrap: wrap; align-content: center; gap: 0 10px; padding: 6px 16px; }
+.slim .bar-inner::before { inset: 4px 6px; }
+.slim .bar-name { font-size: 15px; }
+.slim .bar-status { flex: 1; font-size: 14px; }
+.slim .bar-score { font-size: 22px; min-width: 30px; }
+.slim .bar-controls { order: 5; flex: 0 0 100%; height: calc(var(--bar) - 10px); gap: 6px; }
+.slim .side-top .bar-controls { padding-right: 42px; box-sizing: border-box; }
+.slim .bar-btn { padding: 6px 7px; font-size: 13px; }
+.slim .bar-controls, .slim .bl-pick, .slim .pk-acts { gap: 4px; }
+.slim .bl-pick .bar-btn { padding: 4px 5px; font-size: 12px; }
+.slim .hand { gap: 3px; height: calc(var(--bar) - 18px); }
+.slim .seat-round { padding: 0 7px; font-size: 11px; }
+.slim .seat-round b { font-size: 12px; }
