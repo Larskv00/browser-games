@@ -414,6 +414,46 @@ const WINDOWS = +process.env.WINDOWS || 8;
     check('Fehlersuche: falscher Tipp kostet Zeit', t1 - t2 >= 4);
     check('Fehlersuche: zwei Bilder sichtbar', (await page.$$('.fs-img')).length === 2);
   });
+  // Suchbild: Fehltipp macht die Uhr schneller, Joker zeigt einen Unterschied
+  job('suchbild Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
+    await setup('suchbild', 1, []);
+    await W(500);
+    const diff = await page.evaluate(() => { const [a, b] = [...document.querySelectorAll('.sb-img')].map((v) => [...v.querySelectorAll('[data-i]')].map((g) => g.innerHTML)); return a.filter((x, i) => x !== b[i]).length; });
+    check('Suchbild: genau fünf Unterschiede', diff === 5);
+    const box = await page.$eval('.sb-img', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y }; });
+    await page.mouse.click(box.x + 14, box.y + 90); await W(300);
+    check('Suchbild: Fehltipp verdoppelt das Tempo', (await page.$eval('.fs-time', (e) => e.textContent)).includes('×2'));
+    await page.click('.sb-joker'); await W(200);
+    check('Suchbild: Joker zeigt einen Unterschied', (await page.$$('.fs-found.joker')).length === 2 && (await page.$eval('.zone-score', (e) => e.textContent)) === '50');
+  });
+  // Dschungeltürme: Karte anlegen oder ziehen
+  job('dschungeltuerme Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
+    await setup('dschungeltuerme', 1, []);
+    await W(400);
+    const badge = () => page.$eval('.dt-cards .badge', (e) => +e.textContent);
+    const n0 = await badge(), c0 = (await page.$$('.dt-cards [data-loc^="l:"]')).length;
+    await page.click('.dt-cards [data-loc="stock"]'); await W(400);
+    check('Dschungeltürme: Karte vom Stapel', (await badge()) === n0 - 1);
+    let played = false;
+    for (let k = 0; k < 12 && !played; k++) {
+      const loc = await page.evaluate(() => { const V = { A: 1, B: 11, D: 12, K: 13 }, val = (c) => { const t = c.querySelector('.ci b').textContent; return V[t] || +t; }, top = val(document.querySelector('.dt-top')); const c = [...document.querySelectorAll('.dt-cards .open')].find((q) => [1, 12].includes(Math.abs(val(q) - top))); return c && c.dataset.loc; });
+      if (loc) { await page.click('.dt-cards [data-loc="' + loc + '"]', { force: true }); played = true; } else await page.click('.dt-cards [data-loc="stock"]');
+      await W(500);
+    }
+    check('Dschungeltürme: passende Karte angelegt', played && (await page.$$('.dt-cards [data-loc^="l:"]')).length === c0 - 1 && +(await page.$eval('.zone-score', (e) => e.textContent)) >= 10);
+  });
+  // Inka-Pfad: leuchtende Kugel antippen
+  job('inkapfad Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
+    await setup('inkapfad', 2, []);
+    const seat = await activeSeat();
+    check('Inka-Pfad: Ziele leuchten', (await page.$$('.ip-goal')).length >= 1);
+    await page.locator('.ip-goal').first().click({ force: true }); await W(2600);
+    check('Inka-Pfad: danach ist der Nächste dran', (await activeSeat()) !== seat);
+  });
+  job('inkapfad', async ({ page, setup, waitResult }) => {
+    await setup('inkapfad', 2, [0, 1]);
+    check('inkapfad (2 Computer) endet mit Ergebnis', await waitResult(170000));
+  });
   // Einmaleins
   job('einmaleins Bedienung', async ({ page, setup, waitResult, W, activeSeat }) => {
     await setup('einmaleins', 1, []);

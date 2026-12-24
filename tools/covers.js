@@ -27,6 +27,7 @@ const COVERS = {
   teppich: { a: [c('AH', 26, 22, 28, -8), c('2H', 26, 40, 34, -3), c('3H', 26, 58, 40, 3), c('4H', 26, 76, 46, 8)] },
   golf: { a: [c('6C', 32, 34, 36, -12), c('7D', 32, 52, 34, 5), s('fahne', 40, 78, 32), k('<i class="golfb"></i>', 15, 78, 58)] },
   'drei-tuerme': { a: [c('KS', 21, 20, 24), c('KD', 21, 50, 18), c('KC', 21, 80, 24), c('QH', 21, 35, 38), c('JS', 21, 65, 38), c('9D', 21, 20, 50), c('TC', 21, 50, 52), c('8H', 21, 80, 50)] },
+  dschungeltuerme: { a: [s('pyramide', 74, 50, 36), c('9S', 25, 24, 40, -14), c('TH', 27, 50, 50, 0), c('JC', 25, 76, 40, 14)] },
   paare: { a: [c('QH', 36, 34, 38, -10), c('QS', 36, 62, 40, 9), s('herz', 26, 48, 16)] },
   elf: { a: [c('5H', 34, 32, 36, -12), c('6S', 34, 64, 36, 12), t('+', 28, 48, 38), t('=11', 24, 84, 14, 8)] },
   kartenkrieg: { a: [c('KC', 34, 26, 34, -16), c('KD', 34, 74, 34, 16), s('schwert', 52, 50, 40, -10), s('schild', 26, 50, 64)] },
@@ -72,12 +73,14 @@ const COVERS = {
   drehfuenf: { a: [brett(76, 50, 36), s('wirbel', 34, 80, 60)] },
   kugelstoss: { a: [brett(80, 50, 36), b(R, 28, 24, 58), b(G, 28, 78, 54)] },
   geisterlabyrinth: { a: [brett(88, 50, 40), s('geist', 50, 50, 36, -4), s('fledermaus', 30, 80, 18, 10), s('kerze', 24, 18, 58)] },
+  inkapfad: { a: [brett(116, 50, 36)] },
   schafmarkt: { a: [s('baum', 40, 82, 26), s('schaf', 56, 42, 36), s('schaf', 32, 80, 58), s('geldsack', 28, 16, 60)] },
   kolonien: { a: [brett(92, 50, 40), s('schiff', 36, 80, 24), s('haus', 28, 20, 56)] },
   holdem: { a: [c('AS', 36, 32, 36, -14), c('AH', 36, 54, 34, 4), ...chips(80, 66, 28, [R, B, '#1b1b22', R]), ...chips(18, 70, 24, [G, Y])] },
   omaha: { a: [...fan(['AD', 'KD', 'QS', 'JS'], 31, 50, 36, 13, 16), ...chips(82, 74, 24, [B, Y, B])] },
   klopfpoker: { a: [...fan(['7C', '7D', '7H'], 32, 46, 36, 14, 17), s('faust', 38, 78, 58, 10)] },
   quiz: { a: [t('?', 74, 50, 38), k('<b class="qb" style="--tc:' + R + '">A</b>', 26, 18, 28), k('<b class="qb" style="--tc:' + B + '">B</b>', 26, 82, 28), k('<b class="qb" style="--tc:' + G + '">C</b>', 26, 18, 60), k('<b class="qb" style="--tc:' + Y + '">D</b>', 26, 82, 60)] },
+  suchbild: { a: [['szene', 'Bergwiese', 92, 50, 35, -4], s('lupe', 52, 72, 52)] },
   fehlersuche: { a: [s('blume', 34, 24, 26), s('blume', 34, 52, 26), s('sonnenblume', 34, 80, 26), s('lupe', 58, 72, 44)] },
   einmaleins: { a: [s('eule', 62, 50, 34), t('7×8', 24, 20, 22, -12), t('=56', 22, 82, 60, 8), s('brille', 0, 0, 0)] },
   bingo: { a: [b(B, 34, 20, 30, 'B'), b(R, 34, 50, 22, '7'), b(Y, 34, 80, 30, '42'), b(G, 30, 34, 56, '19'), b('#a24be0', 30, 66, 56, '75')] },
@@ -180,6 +183,7 @@ function build([id, def, css, board]) {
     else if (kind === 'm') { const e = box('it', z, x, y, r, 1.32); e.innerHTML = Mahjong.h(n); const f = e.firstElementChild; if (f) f.style.cssText += ';width:100%;height:100%'; e.classList.add('mjx'); }
     else if (kind === 't') { const e = document.createElement('div'); e.className = 'big'; e.textContent = n; e.style.fontSize = z * 6 + 'px'; cv.appendChild(e); const w = e.offsetWidth, h = e.offsetHeight; e.style.left = x * 6 - w / 2 + 'px'; e.style.top = y * 6 - h / 2 + 'px'; e.style.transform = 'rotate(' + (r || 0) + 'deg)'; }
     else if (kind === 'k') { const e = box('it kk', z, x, y, r); e.innerHTML = n.replace(/@([a-z]+)/g, (_, w) => '<i class="yy" style="background-image:' + fig(w) + '"></i>'); }
+    else if (kind === 'szene') { const G = Table.games.find((g) => g.id === 'suchbild'), pr = G.makePair(n, U.rng(5)), e = box('it', z, x, y, r, 2 / 3), v = G.draw(pr, pr.a).svg; v.style.cssText = 'width:100%;height:100%;display:block;border:10px solid #fff;border-radius:14px;rotate:0deg;box-shadow:none'; e.appendChild(v); }
     else if (kind === 'brett' && board) { const im = new Image(); im.src = board.src; im.className = 'brettx'; const w = z * 6, h = w * board.h / board.w; im.style.cssText = 'width:' + w + 'px;height:' + h + 'px;left:' + (x * 6 - w / 2) + 'px;top:' + (y * 6 - h / 2) + 'px;transform:perspective(900px) rotateX(38deg) rotateZ(' + (n.rot == null ? -14 : n.rot) + 'deg)'; cv.appendChild(im); }
   });
   cv.insertAdjacentHTML('beforeend', '<div class="foot"></div><div class="logo2">' + Themes.logo(id) + '</div>');
