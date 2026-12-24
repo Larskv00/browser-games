@@ -13,6 +13,7 @@
     description: '18 Fragen in 3 Stufen. Ab Stufe 2 wählt der Letzte die Kategorie, Stufe 3 zählt doppelt.',
     rules: [
       'Alle sehen dieselbe Frage im eigenen Bereich und tippen eine der vier Antworten an. Wer schneller richtig antwortet, bekommt mehr Punkte.',
+      'Eine falsche Antwort kostet 25 Punkte. Wartest du ab, verschwinden nach 7 und nach 11 Sekunden falsche Antworten.',
       'Stufe 1: 6 leichte Fragen aus allen Bereichen.',
       'Stufe 2 und 3: Vor jeder Frage wählt der Spieler mit den wenigsten Punkten eine von drei Kategorien. Stufe 3 ist schwer und zählt doppelt.',
       'Für jede Frage gibt es 15 Sekunden. Nach 18 Fragen gewinnt, wer die meisten Punkte hat.',
@@ -25,20 +26,21 @@
       cats.forEach((c) => [1, 2, 3].forEach((lv) => { pool[c + lv] = ctx.rng.shuffle(DB[c][lv].slice()); }));
       const scores = ctx.players.map(() => 0);
       const SEC = 15, PER = 6;
+      let gone = []; // schon verschwundene falsche Antworten
       let qi = -1, stage = 1, q = null, answers = [], picks = [], times = [], phase = 'idle', tStart = 0, chooser = -1, offer = [];
 
       const ui = ctx.zones.map((z, pi) => {
         const head = el('div.qz-head');
         const question = el('div.qz-q');
         const grid = el('div.qz-answers');
-        const btns = [0, 1, 2, 3].map((k) => { const b = el('button.qz-a', { 'data-k': k }); grid.appendChild(b); return b; });
+        const btns = [0, 1, 2, 3].map((k) => { const b = el('button.qz-a', { 'data-k': k, 'data-l': 'ABCD'[k] }); grid.appendChild(b); return b; });
         const wrap = el('div.qz', head, question, grid);
         z.body.appendChild(wrap);
         ctx.tap(grid, (e) => {
           const b = e.target.closest('[data-k]');
           if (!b || ctx.players[pi].cpu) return;
           if (phase === 'choose' && chooser === pi) { choose(offer[+b.dataset.k]); return; }
-          if (phase === 'ask' && picks[pi] == null) pick(pi, +b.dataset.k);
+          if (phase === 'ask' && picks[pi] == null && !gone.includes(+b.dataset.k)) pick(pi, +b.dataset.k);
         });
         return { head, question, btns };
       });
@@ -74,7 +76,7 @@
         answers = ctx.rng.shuffle(raw.slice(1));
         picks = ctx.players.map(() => null);
         times = ctx.players.map(() => 0);
-        phase = 'ask';
+        phase = 'ask'; gone = [];
         tStart = performance.now();
         ctx.sound('flap');
         render();
@@ -100,7 +102,15 @@
         phase = 'reveal';
         const right = answers.indexOf(q.right);
         picks.forEach((k, pi) => {
-          if (k === right) scores[pi] += Math.round((50 + 50 * Math.max(0, SEC - times[pi]) / SEC) * (stage === 3 ? 2 : 1));
+          const b = ui[pi].btns[right], rot = ctx.seatRot(pi);
+          if (k === right) {
+            const p = Math.round((20 + 80 * Math.max(0, SEC - times[pi]) / SEC) * (stage === 3 ? 2 : 1));
+            scores[pi] += p;
+            ctx.after(60, () => { ctx.fx.burst(b, { n: 24, kind: 'star', colors: ['#7dff8a', '#ffe14a', '#fff'], speed: 320, size: 8 }); ctx.fx.pop(b, '+' + p, { rot, size: 36, color: '#b8ff9a', ms: 1400 }); });
+          } else if (k != null) {
+            scores[pi] = Math.max(0, scores[pi] - 25 * (stage === 3 ? 2 : 1));
+            ctx.after(60, () => { ctx.fx.shake(ui[pi].btns[k]); ctx.fx.pop(ui[pi].btns[k], '−' + 25 * (stage === 3 ? 2 : 1), { rot, size: 30, color: '#ff9a9a', ms: 1300 }); });
+          }
         });
         ctx.sound(picks.some((k) => k === right) ? 'good' : 'bad');
         render();
@@ -110,6 +120,11 @@
         if (phase !== 'ask') return;
         const left = SEC - (performance.now() - tStart) / 1000;
         ui.forEach((u) => { const t = u.head.querySelector('.qz-time'); if (t) t.textContent = Math.max(0, Math.ceil(left)) + ' s'; });
+        if (gone.length < (left <= 4 ? 2 : left <= 8 ? 1 : 0)) {
+          const right = answers.indexOf(q.right), wrong = [0, 1, 2, 3].filter((k) => k !== right && !gone.includes(k));
+          gone.push(wrong.find((k) => !picks.includes(k)) ?? wrong[0]);
+          ctx.sound('flap'); render();
+        }
         if (left <= 0) reveal();
       });
 
@@ -130,6 +145,7 @@
               b.textContent = answers[k];
               let cls = 'qz-a';
               if (picks[pi] === k) cls += ' picked';
+              else if (gone.includes(k)) cls += ' gone';
               if (phase === 'reveal') { if (k === right) cls += ' right'; else if (picks[pi] === k) cls += ' wrong'; }
               b.className = cls;
             });
@@ -143,13 +159,14 @@
   });
 
   /* ======================================================= Fehlersuche */
+  // Orte mit Malgrund und den gezeichneten Figuren, die dort vorkommen
   const THEMES = [
-    { name: 'Garten', sky: ['#9fd8ff', '#e6f6ff'], ground: '#6fbf4a', items: ['🌳', '🌻', '🌷', '🦋', '🐝', '🐞', '🐌', '🍄', '🐦', '🏡', '🌼', '🐈', '🪴', '🐿️', '☀️', '☁️', '🪵', '🍎'] },
-    { name: 'Strand', sky: ['#7fd3ff', '#fff3c4'], ground: '#f3d48a', items: ['🌴', '🐚', '🦀', '⛱️', '🏖️', '🐠', '⛵', '🦩', '🍉', '🪣', '🐢', '☀️', '☁️', '🦭', '🍦', '🏐', '🐙', '🦈'] },
-    { name: 'Weltraum', sky: ['#120d33', '#2a1f66'], ground: '#3a2f8a', items: ['🪐', '🚀', '🌙', '⭐', '☄️', '🛸', '👽', '🛰️', '🌍', '🔭', '🌟', '👾', '🧑‍🚀', '🌑', '💫', '🌕', '🤖', '🌠'] },
-    { name: 'Küche', sky: ['#ffe8cc', '#fff8ee'], ground: '#c98a5a', items: ['🍳', '🥕', '🧀', '🍞', '🥚', '🍅', '🫖', '🧁', '🍋', '🥦', '🍪', '🥄', '🍴', '🧂', '🫑', '🍇', '🥨', '🍓'] },
-    { name: 'Unterwasser', sky: ['#1a7fb5', '#0b3b66'], ground: '#d9c17a', items: ['🐠', '🐟', '🐡', '🦑', '🐙', '🦀', '🐚', '🪸', '🐬', '🐳', '🦈', '🐢', '🦞', '⚓', '🫧', '🌿', '🪼', '🦐'] },
-  ];
+    { name: 'Garten', sky: ['#5fc0ff', '#e2f6ff'], back: 'grasslight', front: 'grass', items: ['baum', 'sonnenblume', 'blume', 'hibiskus', 'schmetterling', 'pilz', 'haus', 'katze', 'apfel', 'klee', 'skarabaeus', 'hase', 'hund', 'erdbeere', 'ente', 'schaf', 'spinne', 'kuerbis'] },
+    { name: 'Strand', sky: ['#38b6f5', '#fff0c0'], back: 'lagoon', front: 'sand', items: ['krabbe', 'muschel', 'seestern', 'fisch', 'schiff', 'schildkroete', 'melone', 'krake', 'ananas', 'kokos', 'anker', 'ente', 'truhe', 'pinguin', 'ballon', 'melone'] },
+    { name: 'Weltraum', sky: ['#0b0830', '#33206e'], back: 'nebula', front: 'rockblack', items: ['rakete', 'mond', 'stern', 'komet', 'satellit', 'welt', 'robo', 'antenne', 'fernrohr', 'atom', 'blitz', 'flugzeug', 'batterie', 'bombe'] },
+    { name: 'Küche', sky: ['#ffe2b8', '#fff8ea'], back: 'check', front: 'grain', items: ['karotte', 'kaese', 'brot', 'tomate', 'cupcake', 'zitrone', 'brokkoli', 'keks', 'paprika', 'traube', 'brezel', 'erdbeere', 'aubergine', 'mais', 'croissant', 'flasche', 'donut', 'birne'] },
+    { name: 'Unterwasser', sky: ['#28a8dc', '#07304f'], back: 'sea', front: 'sand', items: ['fisch', 'krake', 'krabbe', 'muschel', 'seestern', 'schildkroete', 'anker', 'truhe', 'diamant', 'flasche', 'schluessel', 'schwert', 'krone', 'vase', 'amulett'] },
+  ].map((t) => ({ ...t, items: [...new Set(t.items)].filter((n) => Sym.has(n)) }));
   function makeScene(rng) {
     const th = THEMES[rng.int(THEMES.length)];
     const objs = [];
@@ -177,10 +194,14 @@
     const gid = 'g' + Math.random().toString(36).slice(2);
     svg.appendChild(s('defs', null, s('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, s('stop', { offset: 0, 'stop-color': scene.th.sky[0] }), s('stop', { offset: 1, 'stop-color': scene.th.sky[1] }))));
     svg.appendChild(s('rect', { x: 0, y: 0, width: 100, height: 70, fill: 'url(#' + gid + ')' }));
-    svg.appendChild(s('path', { d: 'M0 50 Q25 44 50 50 T100 48 V70 H0Z', fill: scene.th.ground }));
+    svg.appendChild(s('path', { d: 'M0 30Q18 20 38 29T74 26T100 31V70H0Z', fill: Kit.tex(svg, scene.th.back, 34), opacity: 0.85 }));
+    svg.appendChild(s('path', { d: 'M0 50Q25 43 50 49T100 46V70H0Z', fill: Kit.tex(svg, scene.th.front, 30) }));
+    svg.appendChild(s('path', { d: 'M0 50Q25 43 50 49T100 46', fill: 'none', stroke: 'rgba(255,255,255,.5)', 'stroke-width': 0.7 }));
     objs.forEach((o) => {
       if (o.hidden) return;
-      svg.appendChild(s('text', { x: 0, y: 0, 'font-size': o.size, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'fs-obj', transform: 'translate(' + o.x.toFixed(2) + ' ' + o.y.toFixed(2) + ')' + (o.rot ? ' rotate(' + o.rot + ')' : ''), style: o.hue ? { filter: 'hue-rotate(' + o.hue + 'deg) saturate(1.6)' } : null, text: o.e }));
+      const a = o.size * 1.25;
+      svg.appendChild(s('g', { class: 'fs-obj', transform: 'translate(' + o.x.toFixed(2) + ' ' + o.y.toFixed(2) + ')' + (o.rot ? ' rotate(' + o.rot + ')' : ''), style: o.hue ? { filter: 'sepia(.85) saturate(5) hue-rotate(' + o.hue + 'deg)' } : null },
+        s('ellipse', { cy: a * 0.44, rx: a * 0.4, ry: a * 0.1, fill: 'rgba(0,0,0,.28)' }), Kit.sym(o.e, 0, 0, a)));
     });
     const marks = s('g', { class: 'fs-marks' });
     svg.appendChild(marks);
@@ -227,7 +248,7 @@
           o.found[k] = true;
           o.score += 100;
           ctx.sound('good');
-          o.views.forEach((v) => v.marks.appendChild(s('circle', { cx: scene.diffs[k].x, cy: scene.diffs[k].y, r: scene.diffs[k].r, class: 'fs-found' })));
+          o.views.forEach((v) => { const c = s('circle', { cx: scene.diffs[k].x, cy: scene.diffs[k].y, r: scene.diffs[k].r, class: 'fs-found' }); v.marks.appendChild(c); ctx.fx.burst(c, { n: 14, kind: 'star', colors: ['#ffe14a', '#ffffff', ctx.players[o.pi].color], speed: 220, size: 7 }); });
           if (o.found.every(Boolean)) finishPic(o);
           render();
         });
@@ -237,6 +258,7 @@
         if (o.done) return;
         o.done = true;
         o.score += Math.round(o.left) * 5;
+        if (o.left > 0) { ctx.sound('win'); ctx.fx.pop(o.wrap, 'Alle 5! +' + Math.round(o.left) * 5, { rot: ctx.seatRot(o.pi), size: 42, color: '#ffe14a', ms: 1500 }); }
         if (st.every((x) => x.done)) ctx.after(1600, nextPic);
       }
       function nextPic() {
@@ -270,7 +292,7 @@
       function render() {
         st.forEach((o) => {
           const cnt = o.found.filter(Boolean).length;
-          o.info.replaceChildren(el('span', { text: 'Bild ' + (pic + 1) + '/' + PICS }), el('span.fs-found-n', { text: '🔍 ' + cnt + '/5' }), el('span.fs-time' + (o.left < 10 ? '.low' : ''), { text: Math.ceil(o.left) + ' s' }));
+          o.info.replaceChildren(el('span', { text: 'Bild ' + (pic + 1) + '/' + PICS }), el('span.fs-found-n', { rich: '🔍 ' + cnt + '/5' }), el('span.fs-time' + (o.left < 10 ? '.low' : ''), { text: Math.ceil(o.left) + ' s' }));
           o.wrap.classList.toggle('done', o.done);
           ctx.setScore(o.pi, o.score);
           ctx.setStatus(o.pi, o.done ? (cnt === 5 ? 'Alle gefunden!' : 'Zeit um') : '');
@@ -301,7 +323,7 @@
         const list = el('div.ee-tasks');
         const input = el('div.ee-input');
         const pad = el('div.ee-pad');
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0].forEach((k) => pad.appendChild(el('button.ee-key', { 'data-k': k, text: String(k) })));
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0].forEach((k) => pad.appendChild(el('button.ee-key' + (k === '⌫' ? '.del' : ''), { 'data-k': k, text: String(k) })));
         wrap.append(head, list, input, pad);
         z.body.appendChild(wrap);
         const o = { pi, head, list, input, pad, idx: 0, typed: '', score: 0, wrongFlash: false };
@@ -326,13 +348,15 @@
         const ans = String(tasks[o.idx][0] * tasks[o.idx][1]);
         if (o.typed.length < ans.length) return;
         if (o.typed === ans) {
+          const row = o.list.children[o.idx];
+          if (row) { ctx.fx.burst(row, { n: 12, kind: 'star', colors: ['#7dff8a', '#ffe14a', '#fff'], speed: 220, size: 7 }); ctx.fx.pop(row, '+10', { rot: ctx.seatRot(o.pi), size: 28, color: '#b8ff9a' }); }
           o.score += 10; o.idx++; o.typed = '';
           ctx.sound('good');
           if (o.idx >= 3) {
             finishedOrder.push(o.pi);
             const bonus = finishedOrder.length === 1 ? 10 : finishedOrder.length === 2 ? 5 : 0;
             o.score += bonus;
-            if (bonus) ctx.toast(ctx.players[o.pi].name + ' ist fertig (+' + bonus + ')', 900);
+            if (bonus) { ctx.toast(ctx.players[o.pi].name + ' ist fertig (+' + bonus + ')', 900); ctx.fx.burst(o.input, { n: 28, kind: 'star', colors: [ctx.players[o.pi].color, '#ffe14a', '#fff'], speed: 340, size: 8 }); }
             if (st.every((x) => x.idx >= 3)) endRound();
           }
         } else {
@@ -382,9 +406,10 @@
       });
       function render() {
         st.forEach((o) => {
-          o.head.replaceChildren(el('span', { text: '🦉 Runde ' + round + '/' + ROUNDS }), el('span.ee-time', { text: '' }));
+          o.head.replaceChildren(el('span', { rich: '🦉 Runde ' + round + '/' + ROUNDS }), el('span.ee-time', { text: '' }));
           o.list.replaceChildren(...tasks.map(([a, b], k) => el('div.ee-task' + (k < o.idx ? '.ok' : k === o.idx && active ? '.cur' : ''), { text: a + ' × ' + b + (k < o.idx ? ' = ' + a * b : '') })));
-          o.input.textContent = o.idx >= 3 ? '✓ fertig' : (o.typed || ' ');
+          o.input.textContent = o.idx >= 3 ? 'fertig!' : (o.typed || '?');
+          o.input.classList.toggle('empty', o.idx < 3 && !o.typed);
           ctx.setScore(o.pi, o.score);
           ctx.setStatus(o.pi, o.idx >= 3 ? 'fertig' : ctx.players[o.pi].cpu ? 'rechnet…' : '');
         });

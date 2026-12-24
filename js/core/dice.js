@@ -13,7 +13,7 @@
     if (!value) return d;
     if (o.symbols) {
       d.classList.add('sym');
-      d.appendChild(el('span.die-sym', { text: o.symbols[value - 1] }));
+      d.appendChild(el('span.die-sym', { rich: o.symbols[value - 1] }));
       return d;
     }
     const grid = el('div.die-pips');

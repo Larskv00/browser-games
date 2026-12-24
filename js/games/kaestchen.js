@@ -1,7 +1,9 @@
 /* Kästchen-Jagd: Linien ziehen, Kästchen schließen. Mit Bonus-Feldern und Bomben. */
 (function () {
   'use strict';
-  const C = 6, R = 5, S = 100, PAD = 24;
+  let C = 6, R = 5; // Größe des Feldes, wächst von Runde zu Runde
+  const S = 100, PAD = 24;
+  const SIZES = [[4, 3], [5, 4], [6, 5], [7, 5], [8, 6]];
   const NS = 'http://www.w3.org/2000/svg';
 
   // Kanten-IDs: 'h,r,c' = waagerecht über Kästchen (r,c), r in 0..R; 'v,r,c' = senkrecht links von Kästchen (r,c), c in 0..C
@@ -44,17 +46,18 @@
       'Tippe zwischen zwei Punkte, um eine Linie zu ziehen.',
       'Wer die vierte Seite eines Kästchens zieht, bekommt es und ist gleich nochmal dran.',
       'Kästchen mit ×2 oder ×3 zählen doppelt oder dreifach, eine Bombe kostet 2 Punkte.',
-      'Sind alle Kästchen vergeben, gewinnt die höchste Punktzahl.',
+      'Sind alle Kästchen vergeben, endet die Runde. Spielt ihr mehrere Runden, fängt es klein an und das Feld wächst.',
     ],
     boxEdges, edgeBoxes, allEdges,
 
     start(ctx) {
       const n = ctx.players.length;
+      [C, R] = ctx.rounds === 1 && ctx.round === 1 ? [6, 5] : SIZES[Math.min(SIZES.length, ctx.round) - 1];
       const drawn = new Map(); // edge -> player
       const owner = Array.from({ length: R }, () => Array(C).fill(-1));
       const special = Array.from({ length: R }, () => Array(C).fill(''));
       const scores = ctx.players.map(() => 0);
-      let turn = ctx.rng.int(n);
+      let turn = (ctx.round - 1) % n;
       let busy = false;
       let lastLine = null;
 
@@ -62,7 +65,7 @@
       const spots = [];
       for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) spots.push([r, c]);
       ctx.rng.shuffle(spots);
-      ['x2', 'x2', 'x3', 'bomb', 'bomb'].forEach((t, i) => { special[spots[i][0]][spots[i][1]] = t; });
+      (C * R < 15 ? ['x2', 'x3', 'bomb'] : C * R < 35 ? ['x2', 'x2', 'x3', 'bomb', 'bomb'] : ['x2', 'x2', 'x2', 'x3', 'x3', 'bomb', 'bomb', 'bomb']).forEach((t, i) => { special[spots[i][0]][spots[i][1]] = t; });
 
       const W = C * S + PAD * 2, H = R * S + PAD * 2;
       const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'db-board' });
@@ -77,8 +80,11 @@
           gBoxes.appendChild(rect);
           boxRects[r][c] = rect;
           if (special[r][c]) {
-            const t = svgEl('text', { x: x + S / 2, y: y + S / 2 + 12, 'text-anchor': 'middle', class: 'db-special ' + special[r][c] });
-            t.textContent = special[r][c] === 'bomb' ? '💣' : special[r][c] === 'x2' ? '×2' : '×3';
+            if (special[r][c] === 'bomb') { gBoxes.appendChild(Kit.sym('bombe', x + S / 2, y + S / 2, S * 0.66)); continue; }
+            const three = special[r][c] === 'x3', a = S * 0.62;
+            gBoxes.appendChild(svgEl('rect', { x: x + (S - a) / 2, y: y + (S - a) / 2, width: a, height: a, rx: 9, fill: Kit.lin(svg, three ? ['#ffc08a', '#ff7a1c', '#b83c00'] : ['#fff3a0', '#ffd21c', '#c98a00']), stroke: '#fff', 'stroke-width': 2 }));
+            const t = svgEl('text', { x: x + S / 2, y: y + S / 2 + 11, 'text-anchor': 'middle', class: 'db-special ' + special[r][c] });
+            t.textContent = three ? '×3' : '×2';
             gBoxes.appendChild(t);
           }
         }
@@ -133,8 +139,11 @@
             owner[r][c] = turn;
             scores[turn] += VALUE[special[r][c]];
             if (special[r][c] === 'bomb') bomb = true;
-            boxRects[r][c].style.fill = ctx.players[turn].color;
+            boxRects[r][c].style.fill = Kit.rad(svg, [Art.lighter(ctx.players[turn].color, 0.45), ctx.players[turn].color, Art.darker(ctx.players[turn].color, 0.4)], 0.4, 0.3, 0.9);
             boxRects[r][c].classList.add('owned');
+            const v = VALUE[special[r][c]], col = ctx.players[turn].color;
+            ctx.fx.burst(boxRects[r][c], { n: v < 0 ? 24 : 8 + v * 5, kind: v < 0 ? 'dot' : 'star', colors: v < 0 ? ['#ff8a2a', '#ffd21c', '#555'] : [col, '#fff', '#ffe14a'], size: 7, speed: 300 });
+            ctx.fx.pop(boxRects[r][c], (v > 0 ? '+' : '−') + Math.abs(v), { rot: ctx.seatRot(turn), color: v < 0 ? '#ff8a8a' : '#fff', size: 34 });
           });
           ctx.setScore(turn, scores[turn]);
           ctx.sound(bomb ? 'boom' : 'good');

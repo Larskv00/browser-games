@@ -1,4 +1,4 @@
-/* Glück: Bingo (Zahlen markieren) und Fruchtwalzen (Walzen drehen, halten, Kombinationen sammeln). */
+/* Glück: Bingo (Zahlen markieren) und Fruchtwalzen (echte Walzen aus js/core/reels.js, Kombinationen in den Zettel eintragen). */
 (function () {
   'use strict';
   const { el } = U;
@@ -6,6 +6,7 @@
 
   /* ======================================================= Bingo */
   const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+  const BCOL = ['#1f86f0', '#e8283c', '#f2a10c', '#2fae3e', '#a03ce0'];
   function bingoCard(rng) {
     const cols = LETTERS.map((_, c) => rng.shuffle(Array.from({ length: 15 }, (__, k) => c * 15 + k + 1)).slice(0, 5));
     const card = [];
@@ -18,81 +19,103 @@
     L.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
     return L;
   })();
+  const PRIZE = [500, 300, 200, 100], LAST = 5;
   const hasLine = (marked) => LINES.some((l) => l.every((i) => marked[i]));
 
   Table.register({
     id: 'bingo', name: 'Bingo', category: 'Glück', accent: '#ff5fa2',
     minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
     icon: svgBox('#5a1a3a', Array.from({ length: 9 }, (_, i) => '<rect x="' + (18 + (i % 3) * 22) + '" y="' + (18 + Math.floor(i / 3) * 22) + '" width="20" height="20" rx="4" fill="' + ([0, 4, 8].includes(i) ? '#ff5fa2' : '#fbfaf6') + '"/>').join('') + '<text x="50" y="58" font-size="11" font-weight="900" text-anchor="middle" fill="#fff">42</text>'),
-    description: 'Markiere die gezogenen Zahlen auf deiner Karte. Wer zuerst eine Reihe hat und Bingo ruft, gewinnt.',
+    description: 'Zwei Karten im Blick behalten: Markiere gezogene Zahlen, so schnell du kannst, und rufe Bingo.',
     rules: [
-      'Jeder hat eine eigene Karte mit 24 Zahlen und einem freien Feld in der Mitte.',
-      'Alle paar Sekunden wird eine Zahl gezogen. Tippe sie auf deiner Karte an, um sie zu markieren.',
-      'Hast du eine volle Reihe (waagerecht, senkrecht oder schräg), tippe schnell auf BINGO!',
-      'Ein falsches Bingo sperrt den Knopf für 8 Sekunden. Wer zuerst richtig Bingo ruft, gewinnt.',
+      'Jeder hat zwei Karten mit je 24 Zahlen und einem freien Feld in der Mitte.',
+      'Alle paar Sekunden wird eine Zahl gezogen. Tippe sie auf deinen Karten an: sofort 100 Punkte, etwas später 50, danach noch 20.',
+      'Hast du auf einer Karte eine volle Reihe (waagerecht, senkrecht oder schräg), tippe unter dieser Karte auf BINGO!',
+      'Das erste Bingo der Runde bringt ' + PRIZE[0] + ' Punkte, die nächsten ' + PRIZE.slice(1).join(', ') + '. Danach werden nur noch ' + LAST + ' Zahlen gezogen.',
+      'Ein falsches Bingo kostet 50 Punkte und sperrt den Knopf für 6 Sekunden.',
     ],
     start(ctx) {
-      const DRAW_MS = 3500;
+      const DRAW_MS = 3800;
       const bag = ctx.rng.shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
-      const called = new Set();
-      const history = [];
-      let over = false;
+      const calledAt = new Map(), history = [], prizes = PRIZE.slice();
+      let over = false, rest = -1, count = 0;
       const st = ctx.zones.map((z, pi) => {
-        const card = bingoCard(ctx.rng);
-        const marked = card.map((v) => v === 0);
-        const wrap = el('div.bn');
-        const top = el('div.bn-top');
-        const grid = el('div.bn-grid');
-        LETTERS.forEach((l) => grid.appendChild(el('div.bn-l', { text: l })));
-        const cells = card.map((v, i) => { const c = el('div.bn-cell' + (v === 0 ? '.free' : ''), { 'data-i': i, text: v === 0 ? '★' : String(v) }); grid.appendChild(c); return c; });
-        const btn = el('button.bn-btn', { text: 'BINGO!' });
-        wrap.append(top, grid, btn);
+        const o = { pi, score: 0, cards: [] };
+        const wrap = el('div.bn'), top = el('div.bn-top');
+        wrap.appendChild(top);
+        for (let k = 0; k < 2; k++) {
+          const nums = bingoCard(ctx.rng);
+          const grid = el('div.bn-grid');
+          LETTERS.forEach((l, i) => grid.appendChild(el('div.bn-l.kugel', { text: l, style: { '--bc': BCOL[i] } })));
+          const cells = nums.map((v, i) => { const c = el('div.bn-cell' + (v === 0 ? '.free' : ''), { 'data-i': i, text: v === 0 ? '★' : String(v) }); grid.appendChild(c); return c; });
+          const btn = el('button.bn-btn', { text: 'BINGO!' });
+          const card = { k, nums, cells, btn, grid, marked: nums.map((v) => v === 0), lockUntil: 0, won: 0 };
+          ctx.tap(grid, (e) => { const c = e.target.closest('[data-i]'); if (c && !over && !ctx.players[pi].cpu) mark(o, card, +c.dataset.i); });
+          ctx.tap(btn, () => { if (!ctx.players[pi].cpu) callBingo(o, card); });
+          wrap.appendChild(el('div.bn-card', { 'data-k': k }, grid, btn));
+          o.cards.push(card);
+        }
         z.body.appendChild(wrap);
-        const o = { pi, card, marked, cells, top, btn, lockUntil: 0 };
-        ctx.tap(grid, (e) => {
-          const c = e.target.closest('[data-i]');
-          if (!c || over || ctx.players[pi].cpu) return;
-          mark(o, +c.dataset.i);
-        });
-        ctx.tap(btn, () => { if (!ctx.players[pi].cpu) callBingo(o); });
-        return o;
+        return Object.assign(o, { top });
       });
-      function mark(o, i) {
-        const v = o.card[i];
-        if (v === 0 || o.marked[i]) return;
-        if (!called.has(v)) { ctx.sound('bad'); o.cells[i].classList.remove('shake'); void o.cells[i].offsetWidth; o.cells[i].classList.add('shake'); return; }
-        o.marked[i] = true; ctx.sound('tap'); render();
+      function add(o, n, node) {
+        o.score = Math.max(0, o.score + n);
+        ctx.setScore(o.pi, o.score);
+        if (node) ctx.fx.pop(node, (n > 0 ? '+' : '−') + Math.abs(n), { color: n > 0 ? '#ffe14a' : '#ff8a8a', size: n >= 200 ? 44 : 22 });
       }
-      function callBingo(o) {
-        if (over) return;
-        if (performance.now() < o.lockUntil) { ctx.sound('bad'); return; }
-        if (hasLine(o.marked)) {
-          over = true;
-          ctx.sound('win');
+      function mark(o, card, i) {
+        const v = card.nums[i];
+        if (v === 0 || card.marked[i]) return;
+        if (!calledAt.has(v)) { ctx.sound('bad'); card.cells[i].classList.remove('shake'); void card.cells[i].offsetWidth; card.cells[i].classList.add('shake'); return; }
+        const t = performance.now() - calledAt.get(v);
+        card.marked[i] = true; ctx.sound('tap');
+        add(o, t < 2600 ? 100 : t < DRAW_MS * 1.6 ? 50 : 20, card.cells[i]);
+        render();
+      }
+      function callBingo(o, card) {
+        if (over || card.won) return;
+        if (performance.now() < card.lockUntil) { ctx.sound('bad'); return; }
+        const line = LINES.find((l) => l.every((i) => card.marked[i]));
+        if (!line) {
+          card.lockUntil = performance.now() + 6000;
+          ctx.sound('bad');
+          add(o, -50, card.btn);
           render();
-          ctx.finish({ winners: [o.pi], scores: st.map((x) => x.marked.filter(Boolean).length - 1), unit: 'markiert', note: 'Nach ' + history.length + ' Zahlen' });
           return;
         }
-        o.lockUntil = performance.now() + 8000;
-        ctx.sound('bad');
-        ctx.toast(ctx.players[o.pi].name + ': falscher Alarm!', 1200);
+        card.won = prizes.length > 1 ? prizes.shift() : prizes[0];
+        count++;
+        add(o, card.won, card.grid);
+        ctx.sound('win');
+        line.forEach((i, k) => ctx.after(k * 90, () => { card.cells[i].classList.add('win'); ctx.fx.burst(card.cells[i], { n: 10, kind: 'star', colors: ['#ffe14a', '#fff', BCOL[i % 5]], size: 7, speed: 280 }); }));
+        ctx.toast(ctx.players[o.pi].name + ': Bingo! +' + card.won, 1300);
+        if (rest < 0) rest = LAST;
         render();
+        if (count === st.length * 2) stop();
+      }
+      function stop() {
+        if (over) return;
+        over = true;
+        ctx.finish({ scores: st.map((o) => o.score), unit: 'Punkte', note: 'Nach ' + history.length + ' Zahlen, ' + count + ' Bingo.' });
       }
       function draw() {
         if (over) return;
-        if (!bag.length) { over = true; ctx.finish({ winners: [], note: 'Alle Zahlen gezogen' }); return; }
+        if (!bag.length || rest === 0) { stop(); return; }
+        if (rest > 0) rest--;
         const v = bag.pop();
-        called.add(v); history.push(v);
+        calledAt.set(v, performance.now()); history.push(v);
         ctx.sound('flap');
         render(true);
         st.forEach((o) => {
           if (!ctx.players[o.pi].cpu) return;
-          const i = o.card.indexOf(v);
-          if (i < 0) return;
-          ctx.after(700 + ctx.rng.int(1800), () => {
-            if (over) return;
-            mark(o, i);
-            if (hasLine(o.marked)) ctx.after(500 + ctx.rng.int(1500), () => callBingo(o));
+          o.cards.forEach((card, k) => {
+            const i = card.nums.indexOf(v);
+            if (i < 0) return;
+            ctx.after(1000 + k * 600 + ctx.rng.int(2800), () => {
+              if (over) return;
+              mark(o, card, i);
+              if (!card.won && hasLine(card.marked)) ctx.after(600 + ctx.rng.int(1800), () => callBingo(o, card));
+            });
           });
         });
       }
@@ -100,156 +123,254 @@
       ctx.every(500, () => render());
       function render(fresh) {
         const last = history[history.length - 1];
+        const now = performance.now();
         st.forEach((o) => {
-          const letter = last ? LETTERS[Math.floor((last - 1) / 15)] : '';
-          o.top.replaceChildren(
-            el('div.bn-ball' + (fresh ? '.fresh' : ''), { text: last ? letter + ' ' + last : '…' }),
-            el('div.bn-hist', history.slice(-6, -1).reverse().map((h) => el('span', { text: String(h) }))));
-          o.cells.forEach((c, i) => c.classList.toggle('on', o.marked[i]));
-          const locked = performance.now() < o.lockUntil;
-          o.btn.disabled = locked;
-          o.btn.classList.toggle('ready', hasLine(o.marked));
-          o.btn.textContent = locked ? 'gesperrt ' + Math.ceil((o.lockUntil - performance.now()) / 1000) + ' s' : 'BINGO!';
-          ctx.setScore(o.pi, o.marked.filter(Boolean).length - 1);
+          if (fresh || !o.top.firstChild) {
+            const letter = last ? LETTERS[Math.floor((last - 1) / 15)] : '';
+            o.top.replaceChildren(
+              el('div.bn-ball.kugel' + (fresh ? '.fresh' : ''), { style: { '--bc': last ? BCOL[Math.floor((last - 1) / 15)] : '#8b94a6' } }, el('span', { text: last ? letter + ' ' : '' }), el('b', { text: last ? String(last) : '…' })),
+              el('div.bn-hist', history.slice(-6, -1).reverse().map((h) => el('span.kugel', { text: String(h), style: { '--bc': BCOL[Math.floor((h - 1) / 15)] } }))),
+              el('div.bn-rest', { text: rest < 0 ? 'Zahl ' + history.length : rest === 0 ? 'Letzte Zahl!' : 'Noch ' + rest + (rest === 1 ? ' Zahl' : ' Zahlen') }));
+          }
+          o.cards.forEach((card) => {
+            card.cells.forEach((c, i) => c.classList.toggle('on', card.marked[i]));
+            const locked = now < card.lockUntil, ready = !card.won && hasLine(card.marked);
+            card.btn.disabled = locked || !!card.won;
+            card.btn.classList.toggle('ready', ready);
+            card.btn.classList.toggle('won', !!card.won);
+            card.btn.textContent = card.won ? 'Bingo! +' + card.won : locked ? 'gesperrt ' + Math.ceil((card.lockUntil - now) / 1000) + ' s' : 'BINGO!';
+          });
           ctx.setStatus(o.pi, ctx.players[o.pi].cpu ? 'markiert…' : '');
         });
       }
+      st.forEach((o) => ctx.setScore(o.pi, 0));
       render();
       ctx.after(1200, draw);
     },
   });
 
   /* ======================================================= Fruchtwalzen */
-  const FRUITS = ['🍒', '🍋', '🍊', '🍇', '🍉', '🔔'];
-  const WILD = 6; // 🔥
-  const SYM = FRUITS.concat(['🔥']);
-  const VALUE = [1, 2, 3, 4, 5, 6];
+  const FRUITS = ['🍒', '🍋', '🍊', '🍇', '🍉', '🔔', '7️⃣'];
+  const CHERRY = 0, BELL = 5, SEVEN = 6, JOKERS = 5;
+  const sorted = (c) => c.filter((x) => x).sort((a, b) => b - a);
+  /** Zeilen des Zettels: c = Anzahl je Symbol auf der Mittellinie. 0 = nicht erfüllt. */
   const ROWS = [
-    { id: 'three', name: '3 gleiche', calc: (c) => (Math.max(...c) >= 3 ? 30 : 0) },
-    { id: 'four', name: '4 gleiche', calc: (c) => (Math.max(...c) >= 4 ? 60 : 0) },
-    { id: 'five', name: '5 gleiche 🔥', calc: (c) => (Math.max(...c) >= 5 ? 150 : 0) },
-    { id: 'full', name: 'Full House', calc: (c) => { const s = c.filter((x) => x).sort((a, b) => b - a); return s[0] === 3 && s[1] === 2 ? 50 : 0; } },
-    { id: 'pairs', name: 'Zwei Paare', calc: (c) => (c.filter((x) => x >= 2).length >= 2 || Math.max(...c) >= 4 ? 25 : 0) },
-    { id: 'diff', name: 'Alle verschieden', calc: (c) => (c.every((x) => x <= 1) ? 40 : 0) },
-    { id: 'cherry', name: '🍒 je 10', calc: (c) => c[0] * 10 },
-    { id: 'bell', name: '🔔 je 15', calc: (c) => c[5] * 15 },
-    { id: 'chance', name: 'Fruchtkorb', calc: (c) => c.reduce((a, x, i) => a + x * VALUE[i], 0) * 2 },
+    { id: 'pairs', name: 'Zwei Paare', info: '20', par: 14, calc: (c) => (c.filter((x) => x >= 2).length === 2 ? 20 : 0) },
+    { id: 'three', name: '3 gleiche', info: '30', par: 24, calc: (c) => (Math.max(...c) >= 3 ? 30 : 0) },
+    { id: 'diff', name: '5 verschiedene', info: '40', par: 26, calc: (c) => (Math.max(...c) === 1 ? 40 : 0) },
+    { id: 'full', name: 'Full House', info: '50', par: 22, calc: (c) => (sorted(c).join() === '3,2' ? 50 : 0) },
+    { id: 'four', name: '4 gleiche', info: '70', par: 26, calc: (c) => (Math.max(...c) >= 4 ? 70 : 0) },
+    { id: 'five', name: '5 gleiche', info: '150', par: 16, calc: (c) => (Math.max(...c) === 5 ? 150 : 0) },
+    { id: 'cherry', name: '🍒 je 10', info: '', par: 21, calc: (c) => c[CHERRY] * 10 },
+    { id: 'bell', name: '🔔 je 15', info: '', par: 30, calc: (c) => c[BELL] * 15 },
+    { id: 'seven', name: '7️⃣ je 20', info: '', par: 40, calc: (c) => c[SEVEN] * 20 },
+    { id: 'basket', name: 'Obstkorb', info: '', par: 19, calc: (c) => c.reduce((a, x, i) => a + x * (i + 1), 0) },
   ];
-  /** Bestwert einer Reihe; Joker 🔥 werden bestmöglich verteilt. */
-  function rowValue(row, reels) {
-    const base = [0, 0, 0, 0, 0, 0];
-    let wild = 0;
-    reels.forEach((r) => { if (r === WILD) wild++; else base[r]++; });
-    let best = 0;
-    const go = (k, c) => {
-      if (k === wild) { best = Math.max(best, row.calc(c)); return; }
-      for (let f = 0; f < 6; f++) { c[f]++; go(k + 1, c); c[f]--; }
-    };
-    go(0, base.slice());
-    return best;
-  }
-  const spinSym = (rng) => (rng() < 1 / 13 ? WILD : rng.int(6));
+  /** Punkte einer Zeile für fünf Symbole, 0 wenn die Kombination nicht liegt. Nieten (blank) zählen nie mit. */
+  const countOf = (vals, blank) => { const c = Array(7).fill(0); vals.forEach((v) => { if (v !== blank) c[v]++; }); return c; };
+  const rowValue = (row, vals, blank) => row.calc(countOf(vals, blank));
 
-  Table.register({
+  /* ---------- Symbolwalzen: Nieten, höchstens zwei halten, Zeitbonus ---------- */
+  const SIGNS = ['⭐', '❤', '🌙', '👑', '🍀', '🔔', '✖'];
+  const SIGN_ROWS = [0, 1, 2, 3, 4, 5].map((i) => ({ id: 's' + i, name: SIGNS[i] + ' je 10', info: '', par: 19, calc: (c) => c[i] * 10 })).concat([
+    { id: 'three', name: 'Drilling', info: '30', par: 22, calc: (c) => (Math.max(...c) >= 3 ? 30 : 0) },
+    { id: 'full', name: 'Full House', info: '50', par: 16, calc: (c) => (sorted(c).join() === '3,2' ? 50 : 0) },
+    { id: 'four', name: 'Vierling', info: '70', par: 18, calc: (c) => (Math.max(...c) >= 4 ? 70 : 0) },
+    { id: 'diff', name: '5 verschiedene', info: '40', par: 20, calc: (c) => (c.reduce((a, b) => a + b, 0) === 5 && Math.max(...c) === 1 ? 40 : 0) },
+  ]);
+
+  slotGame({
+    symbols: FRUITS, rows: ROWS, jokers: JOKERS, maxHold: 4,
     id: 'fruchtwalzen', name: 'Fruchtwalzen', category: 'Glück', accent: '#ff6a2b',
     minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
-    icon: svgBox('#5a1f0c', [0, 1, 2].map((k) => '<rect x="' + (14 + k * 25) + '" y="24" width="22" height="52" rx="5" fill="#fbfaf6"/>').join('') + '<text x="25" y="58" font-size="15" text-anchor="middle">🍒</text><text x="50" y="58" font-size="15" text-anchor="middle">🔥</text><text x="75" y="58" font-size="15" text-anchor="middle">🍒</text>'),
-    description: 'Drehe 5 Walzen bis zu dreimal, halte gute Früchte und trage Kombinationen in deinen Zettel ein. 🔥 ist ein Joker.',
+    icon: svgBox('#5a1f0c', [0, 1, 2].map((k) => '<rect x="' + (14 + k * 25) + '" y="24" width="22" height="52" rx="5" fill="#fbfaf6"/>').join('') + '<text x="25" y="58" font-size="15" text-anchor="middle">🍒</text><text x="50" y="58" font-size="15" text-anchor="middle">🔔</text><text x="75" y="58" font-size="15" text-anchor="middle">🍒</text>'),
+    description: 'Drehe fünf Walzen bis zu dreimal, halte gute Früchte und trage echte Kombinationen in deinen Zettel ein.',
     rules: [
-      'Alle spielen gleichzeitig im eigenen Bereich. Tippe „Drehen“, die Walzen zeigen neue Früchte.',
-      'Tippe Walzen an, um sie festzuhalten, und drehe die anderen nochmal (höchstens 3 Drehungen pro Zug).',
-      'Trage das Ergebnis dann in eine freie Zeile deines Zettels ein. Die Vorschau zeigt, wie viele Punkte es gibt. 🔥 zählt als beliebige Frucht.',
-      'Nach 9 Zügen ist der Zettel voll. Wer die meisten Punkte hat, gewinnt.',
+      'Alle spielen gleichzeitig. Tippe auf „Drehen“. Es zählt nur die mittlere Reihe.',
+      'Tippe in die Mitte einer Walze, um sie zu halten, und drehe die anderen noch bis zu zweimal.',
+      'Tippe oben oder unten auf eine Walze, dann schiebt ein Joker sie eine Stufe weiter. Du hast 5 Joker je Runde.',
+      'Eintragen kannst du nur, was wirklich liegt: Ein Full House braucht drei gleiche und ein Paar. Passt nichts, streichst du eine Zeile.',
+      'Nach 10 Zügen ist der Zettel voll und die nächste Runde beginnt. Am Ende zählen die Punkte aller Runden.',
     ],
     rowValue, ROWS,
-    start(ctx) {
+  });
+  slotGame({
+    symbols: SIGNS, rows: SIGN_ROWS, jokers: 0, maxHold: 2, blank: 6, seconds: 25,
+    id: 'symbolwuerfel', name: 'Symbolwalzen', category: 'Glück', accent: '#c04bd6',
+    minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
+    icon: svgBox('#4a0f7a', [0, 1, 2].map((k) => '<rect x="' + (14 + k * 25) + '" y="24" width="22" height="52" rx="5" fill="#fbfaf6"/>').join('') + '<text x="25" y="58" font-size="15" text-anchor="middle">⭐</text><text x="50" y="58" font-size="15" text-anchor="middle">🌙</text><text x="75" y="58" font-size="15" text-anchor="middle">👑</text>'),
+    description: 'Fünf Walzen mit Glückssymbolen und Nieten. Du darfst nur zwei halten, und wer schnell ist, bekommt Zeitbonus.',
+    rules: [
+      'Drehe die Walzen bis zu dreimal. Es zählt nur die mittlere Reihe, ein ✖ ist eine Niete.',
+      'Tippe auf eine Walze, um sie zu halten. Mehr als zwei gleichzeitig gehen nicht.',
+      'Trage eine Kombination ein, die wirklich liegt. Passt nichts, streichst du eine Zeile.',
+      'Jeder Zug hat 25 Sekunden. Für je 5 übrige Sekunden gibt es 1 Punkt extra, wenn du etwas einträgst.',
+      'Nach 10 Zügen ist der Zettel voll und die nächste Runde beginnt.',
+    ],
+  });
+
+  /** Gemeinsamer Ablauf beider Walzenspiele. */
+  function slotGame(cfg) {
+    const ROWS = cfg.rows, count = (v) => countOf(v, cfg.blank), worth = (k, v) => rowValue(ROWS[k], v, cfg.blank);
+    Table.register(Object.assign({}, cfg, { start }));
+    function start(ctx) {
       const st = ctx.zones.map((z, pi) => {
-        const wrap = el('div.fw');
-        const reelsBox = el('div.fw-reels');
-        const reels = [0, 1, 2, 3, 4].map((k) => { const r = el('div.fw-reel', { 'data-k': k }); reelsBox.appendChild(r); return r; });
-        const spin = el('button.zone-btn.fw-spin', { text: 'Drehen' });
+        const set = Reels.make(ctx, { symbols: cfg.symbols });
+        const spin = el('button.zone-btn.fw-spin', { 'data-action': 'spin' });
+        const jokers = el('div.fw-jokers'), clock = el('div.fw-clock', el('i'), el('span'));
         const sheet = el('div.fw-sheet');
-        const rowEls = ROWS.map((row, k) => { const r = el('button.fw-row', { 'data-r': k }, el('span', { text: row.name }), el('b')); sheet.appendChild(r); return r; });
-        wrap.append(reelsBox, spin, sheet);
-        z.body.appendChild(wrap);
-        const o = { pi, reels, reelsBox, spin, rowEls, vals: [null, null, null, null, null], held: [false, false, false, false, false], spins: 0, used: ROWS.map(() => null), score: 0, done: false, anim: false };
-        ctx.tap(reelsBox, (e) => {
+        const rowEls = ROWS.map((row, k) => { const r = el('button.fw-row', { 'data-r': k }, el('span', { rich: row.name }), el('i', { text: row.info }), el('b')); sheet.appendChild(r); return r; });
+        const strike = el('button.fw-strike', { 'data-strike': '', text: 'Zeile streichen' });
+        sheet.appendChild(strike);
+        z.body.appendChild(el('div.fw', el('div.fw-machine', set.root, el('div.fw-foot', cfg.jokers ? jokers : clock, spin)), sheet));
+        const o = { pi, cpu: ctx.players[pi].cpu, reels: set.reels, spin, jokers, rowEls, strike, held: Array(5).fill(false), moved: Array(5).fill(0), joker: cfg.jokers, spins: 0, clock, t0: performance.now(), used: ROWS.map(() => null), score: 0, done: false, anim: false, cross: false };
+        ctx.tap(set.root, (e) => {
           const r = e.target.closest('[data-k]');
-          if (!r || ctx.players[pi].cpu || o.done || o.spins === 0 || o.spins >= 3 || o.anim) return;
-          o.held[+r.dataset.k] = !o.held[+r.dataset.k]; ctx.sound('tap'); render(o);
+          if (!r || o.cpu || o.done || o.spins === 0 || o.anim) return;
+          const b = r.getBoundingClientRect(), rot = ctx.seatRot(pi), [, dy] = U.unrotate(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, rot);
+          const h = rot % 180 ? b.width : b.height, k = +r.dataset.k;
+          if (cfg.jokers && Math.abs(dy) > h / 6) push(o, k, dy > 0 ? 1 : -1); else hold(o, k);
         });
-        ctx.tap(spin, () => { if (!ctx.players[pi].cpu) doSpin(o); });
+        ctx.tap(spin, () => { if (!o.cpu) doSpin(o); });
         ctx.tap(sheet, (e) => {
+          if (o.cpu || o.done || o.anim) return;
+          if (e.target.closest('[data-strike]')) { if (o.spins) { o.cross = !o.cross; ctx.sound('tap'); render(o); } return; }
           const r = e.target.closest('[data-r]');
-          if (!r || ctx.players[pi].cpu) return;
-          take(o, +r.dataset.r);
+          if (r) take(o, +r.dataset.r);
         });
         return o;
       });
-      function doSpin(o) {
-        if (o.done || o.spins >= 3 || o.anim) return;
-        o.spins++;
-        o.anim = true;
-        const rng = ctx.rng;
-        o.vals = o.vals.map((v, k) => (o.held[k] && v != null ? v : spinSym(rng)));
+      const vals = (o) => o.reels.map((r) => r.value());
+      const free = (o) => ROWS.map((_, k) => k).filter((k) => o.used[k] == null);
+      const fits = (o) => free(o).filter((k) => worth(k, vals(o)) > 0);
+
+      function hold(o, k) {
+        if (o.spins >= 3) return;
+        if (!o.held[k] && o.held.filter(Boolean).length >= cfg.maxHold) { ctx.sound('bad'); ctx.fx.shake(o.reels[k].el); return; }
+        o.held[k] = !o.held[k]; ctx.sound('tap'); render(o);
+      }
+      /** Joker: Walze eine Stufe schieben. Zurückschieben im selben Zug gibt den Joker zurück. */
+      function push(o, k, d) {
+        const cost = Math.abs(o.moved[k] + d) - Math.abs(o.moved[k]);
+        if (o.joker < cost) { ctx.sound('bad'); ctx.fx.shake(o.jokers); return false; }
+        o.joker -= cost; o.moved[k] += d; o.anim = true;
         ctx.sound('flap');
-        render(o, true);
-        ctx.after(650, () => { o.anim = false; render(o); if (ctx.players[o.pi].cpu) cpuStep(o); });
+        render(o);
+        o.reels[k].nudge(d, () => { o.anim = false; render(o); });
+        return true;
+      }
+      function doSpin(o) {
+        if (o.done || o.spins >= 3 || o.anim || o.held.every(Boolean)) return;
+        o.spins++; o.anim = true; o.cross = false;
+        o.moved.fill(0);
+        ctx.sound('flap');
+        render(o);
+        const go = o.reels.filter((_, k) => !o.held[k]);
+        let left = go.length;
+        go.forEach((r, i) => r.spin(750 + i * 210, ctx.rng, () => {
+          ctx.sound('tap');
+          Fx.bump(r.el);
+          if (--left) return;
+          o.anim = false;
+          render(o);
+          const big = Math.max(...count(vals(o)));
+          if (big >= 4) { ctx.sound('good'); ctx.fx.burst(r.el, { n: 26, kind: 'star', colors: ['#ffe14a', '#ff8a2a', '#fff'], size: 8, speed: 420 }); }
+          if (o.cpu) ctx.after(650, () => cpuStep(o));
+        }));
       }
       function take(o, k) {
         if (o.done || o.spins === 0 || o.anim || o.used[k] != null) { ctx.sound('bad'); return; }
-        const v = rowValue(ROWS[k], o.vals);
-        o.used[k] = v; o.score += v;
-        ctx.sound(v ? 'good' : 'drop');
-        o.vals = [null, null, null, null, null]; o.held = o.held.map(() => false); o.spins = 0;
-        if (o.used.every((x) => x != null)) {
-          o.done = true;
-          ctx.zones[o.pi].root.classList.add('finished');
-          if (st.every((x) => x.done)) {
-            const sc = st.map((x) => x.score);
-            const best = Math.max(...sc);
-            ctx.finish({ scores: sc, winners: sc.map((x, i) => (x === best ? i : -1)).filter((i) => i >= 0), unit: 'Punkte' });
-          }
-        }
+        const v = worth(k, vals(o));
+        if (!v && !o.cross) { ctx.sound('bad'); ctx.fx.shake(o.rowEls[k]); return; }
+        const pts = o.cross ? 0 : v + (cfg.seconds ? Math.floor(timeLeft(o) / 5) : 0);
+        o.used[k] = pts; o.score += pts;
+        ctx.sound(pts ? 'good' : 'drop');
+        if (pts) ctx.fx.pop(o.reels[2].el, '+' + pts, { size: pts >= 70 ? 60 : 42, color: '#ffe14a' });
+        if (pts >= 50) ctx.fx.burst(o.rowEls[k], { n: 24, kind: 'star', colors: ['#ffe14a', '#ff8a2a', '#fff'], speed: 360 });
+        o.held.fill(false); o.moved.fill(0); o.spins = 0; o.cross = false; o.t0 = performance.now();
+        if (o.used.every((x) => x != null)) { o.done = true; ctx.zones[o.pi].root.classList.add('finished'); }
         render(o);
-        if (ctx.players[o.pi].cpu && !o.done) ctx.after(700, () => doSpin(o));
+        if (st.every((x) => x.done)) { ctx.finish({ scores: st.map((x) => x.score), unit: 'Punkte' }); return; }
+        if (o.cpu && !o.done) ctx.after(700, () => doSpin(o));
       }
+
+      const timeLeft = (o) => Math.max(0, cfg.seconds - (performance.now() - o.t0) / 1000);
+      if (cfg.seconds) ctx.every(200, () => st.forEach((o) => {
+        const left = o.done ? 0 : timeLeft(o);
+        o.clock.firstChild.style.transform = 'scaleX(' + left / cfg.seconds + ')';
+        o.clock.lastChild.textContent = o.done ? '' : Math.ceil(left) + ' s';
+        o.clock.classList.toggle('low', left < 6);
+        if (left > 0 || o.done || o.anim) return;
+        // Zeit um: beste Zeile nehmen oder die billigste streichen
+        if (!o.spins) { doSpin(o); return; }
+        const b = bestOf(o, vals(o)), row = b.k >= 0 ? b.k : cheap(o);
+        o.cross = b.k < 0;
+        take(o, row);
+      }));
+
+      /* ---------- Computer ---------- */
+      const cheap = (o) => free(o).reduce((a, k) => (ROWS[k].par < ROWS[a].par ? k : a));
+      const bestOf = (o, v) => free(o).reduce((a, k) => { const w = worth(k, v), g = w ? w - ROWS[k].par : -99; return g > a.g ? { k, g } : a; }, { k: -1, g: -99 });
       function cpuStep(o) {
-        ctx.after(600, () => {
-          if (o.done) return;
-          const free = ROWS.map((_, k) => k).filter((k) => o.used[k] == null);
-          const bestRow = free.reduce((a, k) => (rowValue(ROWS[k], o.vals) - k * 0.5 > rowValue(ROWS[a], o.vals) - a * 0.5 ? k : a), free[0]);
-          const bv = rowValue(ROWS[bestRow], o.vals);
-          if (o.spins >= 3 || bv >= 50) { take(o, bestRow); return; }
-          // häufigste Frucht (und Joker) halten
-          const cnt = [0, 0, 0, 0, 0, 0];
-          o.vals.forEach((v) => { if (v < 6) cnt[v]++; });
-          const top = cnt.indexOf(Math.max(...cnt));
-          o.held = o.vals.map((v) => v === top || v === WILD);
-          render(o);
-          ctx.after(400, () => doSpin(o));
-        });
+        if (o.done || o.anim) return;
+        const now = vals(o), b = bestOf(o, now);
+        if (o.spins >= 3 || b.g >= 24) {
+          // lohnt sich ein Joker?
+          if (o.joker > 0) {
+            let top = null;
+            o.reels.forEach((r, k) => [-1, 1].forEach((d) => {
+              const v = now.slice(); v[k] = r.near(d);
+              const g = bestOf(o, v).g - b.g - 9;
+              if (g > 0 && (!top || g > top.g)) top = { k, d, g };
+            }));
+            if (top && push(o, top.k, top.d)) { ctx.after(800, () => cpuStep(o)); return; }
+          }
+          if (b.k >= 0) { take(o, b.k); return; }
+          o.cross = true;
+          take(o, cheap(o));
+          return;
+        }
+        // Halten: häufigstes Symbol, das noch etwas bringt; sonst Paare oder lauter verschiedene
+        const c = count(now), want = free(o).map((k) => ROWS[k].id), pairs = c.map((x, i) => (x >= 2 ? i : -1)).filter((i) => i >= 0);
+        const single = (i) => (cfg.blank == null ? { [CHERRY]: 'cherry', [BELL]: 'bell', [SEVEN]: 'seven' }[i] : 's' + i);
+        const useful = c.map((x, i) => (x ? x * 10 + (want.includes(single(i)) ? 14 + x * 6 : 0) + (x >= 2 && (want.includes('three') || want.includes('four') || want.includes('five')) ? 12 : 0) : -1));
+        const top = useful.indexOf(Math.max(...useful));
+        let keep = (v) => v === top;
+        if (pairs.length === 2 && cfg.maxHold > 3 && (want.includes('full') || want.includes('pairs'))) keep = (v) => pairs.includes(v);
+        else if (want.includes('diff') && useful[top] < 34) { const seen = new Set([cfg.blank]); keep = (v) => !seen.has(v) && !!seen.add(v); }
+        o.held = now.map((v) => !!keep(v));
+        for (let k = 4; o.held.filter(Boolean).length > cfg.maxHold; k--) o.held[k] = false;
+        render(o);
+        ctx.after(500, () => doSpin(o));
       }
-      function render(o, spinning) {
+
+      function render(o) {
+        const live = o.spins > 0 && !o.anim, now = live ? vals(o) : null, c = now ? count(now) : null, ok = live ? fits(o) : [];
+        // Nach dem letzten Dreh ohne passende Zeile bleibt nur Streichen (oder ein Joker)
+        const stuck = live && o.spins >= 3 && !ok.length;
+        if (stuck && !o.cpu) o.cross = true;
         o.reels.forEach((r, k) => {
-          const v = o.vals[k];
-          r.textContent = v == null ? '❔' : SYM[v];
-          r.classList.toggle('held', o.held[k]);
-          r.classList.toggle('spin', !!spinning && !o.held[k]);
+          r.el.classList.toggle('held', o.held[k]);
+          r.el.classList.toggle('match', !!c && c[now[k]] >= 2);
+          r.el.classList.toggle('arrows', live && !o.done && o.joker > 0 && !o.cpu);
         });
-        o.spin.textContent = o.done ? 'Fertig' : o.spins >= 3 ? 'Eintragen!' : 'Drehen (' + (3 - o.spins) + ')';
-        o.spin.disabled = o.done || o.spins >= 3;
+        o.jokers.replaceChildren(el('span', { text: 'Joker' }), ...Array.from({ length: cfg.jokers }, (_, i) => el('i' + (i < o.joker ? '' : '.off'), { html: Sym.h('⭐') })));
+        o.spin.textContent = o.done ? 'Fertig' : o.spins >= 3 ? 'Eintragen' : o.spins ? 'Nochmal (' + (3 - o.spins) + ')' : 'Drehen';
+        o.spin.disabled = o.done || o.spins >= 3 || o.anim || o.held.every(Boolean);
         o.rowEls.forEach((r, k) => {
-          const used = o.used[k] != null;
-          const prev = !used && o.spins > 0 && !o.anim ? rowValue(ROWS[k], o.vals) : null;
+          const used = o.used[k] != null, v = live && !used ? worth(k, now) : 0;
           r.classList.toggle('used', used);
-          r.classList.toggle('zero', prev === 0);
-          r.lastChild.textContent = used ? String(o.used[k]) : prev != null ? '+' + prev : '';
+          r.classList.toggle('can', v > 0 && !o.cross);
+          r.classList.toggle('cross', !used && o.cross);
+          r.lastChild.textContent = used ? (o.used[k] || '–') : o.cross ? '✕' : v ? '+' + v : '';
         });
+        o.strike.classList.toggle('on', o.cross);
+        o.strike.disabled = !live || o.done;
+        o.strike.textContent = o.cross ? (stuck ? 'Streiche eine Zeile' : 'Doch nicht streichen') : 'Zeile streichen';
         ctx.setScore(o.pi, o.score);
-        ctx.setStatus(o.pi, o.done ? 'fertig' : o.spins === 0 ? 'Drehen!' : o.spins < 3 ? 'Halten oder eintragen' : 'Zeile wählen');
+        ctx.setStatus(o.pi, o.done ? 'Zettel voll' : 'Zug ' + Math.min(ROWS.length, o.used.filter((x) => x != null).length + 1) + ' von ' + ROWS.length);
       }
-      st.forEach((o) => { render(o); if (ctx.players[o.pi].cpu) ctx.after(800 + ctx.rng.int(500), () => doSpin(o)); });
-    },
-  });
+      st.forEach((o) => { render(o); if (o.cpu) ctx.after(900 + ctx.rng.int(500), () => doSpin(o)); });
+    }
+  }
 })();

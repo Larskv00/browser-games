@@ -11,88 +11,119 @@
   };
 
   /* ------------------------------------------------------------ Würfelflitzer */
+  const ROLLS = 15, BOARD_BONUS = 50;
   Table.register({
     id: 'wuerfelflitzer', name: 'Würfelflitzer', category: 'Würfel', accent: '#ff7a3d',
-    minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, layout: 'zones',
+    minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true, layout: 'zones',
     icon: svgBox('#ff7a3d', pipDie(14, 16, 30, 3) + pipDie(56, 16, 30, 5) +
-      '<rect x="14" y="56" width="20" height="26" rx="4" fill="#ff7a3d"/><rect x="40" y="56" width="20" height="26" rx="4" fill="#fbfaf6"/><text x="50" y="75" font-size="16" text-anchor="middle" font-weight="900" fill="#1b2033">5</text><rect x="66" y="56" width="20" height="26" rx="4" fill="#ff7a3d"/><text x="76" y="75" font-size="15" text-anchor="middle" fill="#fff">★</text>'),
-    description: 'Schnell sein! Drehe deine Plättchen um, die zu den Würfeln passen.',
+      '<rect x="14" y="56" width="20" height="26" rx="4" fill="#ff7a3d"/><rect x="40" y="56" width="20" height="26" rx="4" fill="#fbfaf6"/><text x="50" y="75" font-size="16" text-anchor="middle" font-weight="900" fill="#1b2033">8</text><rect x="66" y="56" width="20" height="26" rx="4" fill="#ff7a3d"/><text x="76" y="75" font-size="15" text-anchor="middle" fill="#fff">★</text>'),
+    description: 'Klappe schnell die Zahlen um, die zu den Würfeln passen: jeden Würfel einzeln oder beide zusammen.',
     rules: [
-      'Alle paar Sekunden werden drei Würfel geworfen, für alle die gleichen.',
-      'Tippe in deinem Bereich ein Plättchen mit einer gewürfelten Zahl an, es dreht sich um. Jeder Würfel gilt für dich einmal.',
-      'Der Stern ist ein Joker und passt zu jedem Würfel. Ein falsches Plättchen dreht eines deiner fertigen zurück.',
-      'Wer zuerst alle 12 Plättchen umgedreht hat, gewinnt.',
+      'Vor dir liegen die Zahlen 1 bis 9 und ein Stern. Alle paar Sekunden fallen zwei Würfel, für alle die gleichen.',
+      'Klappe für jeden Würfel die passende Zahl um, oder für beide zusammen ihre Summe. Bei 3 und 5 also 3 und 5, oder die 8.',
+      'Jede Zahl bringt so viele Punkte, wie draufsteht. Der Stern passt immer und bringt 10.',
+      'Hast du alle zehn umgeklappt, bekommst du ' + BOARD_BONUS + ' Punkte extra und ein frisches Feld.',
+      'Eine falsche Zahl kostet 5 Punkte. Nach ' + ROLLS + ' Würfen ist Schluss.',
     ],
     start(ctx) {
-      const r0 = U.rng(ctx.seed);
-      const values = r0.shuffle([1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 0, 0]); // 0 = Stern
-      let dice = [0, 0, 0], round = 0, nextAt = performance.now() + 1500;
+      const VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]; // 0 = Stern
+      let dice = [0, 0], roll = 0, nextAt = performance.now() + 1700, gap = 6000, over = false;
       const states = ctx.zones.map((z, pi) => {
-        const wrap = el('div.wf');
-        const diceRow = el('div.wf-dice');
-        const tiles = el('div.wf-tiles');
-        wrap.append(diceRow, tiles);
+        const wrap = el('div.wf'), diceRow = el('div.wf-dice'), tiles = el('div.wf-tiles'), info = el('div.wf-info'), bar = el('div.wf-time', el('i'));
+        wrap.append(el('div.wf-top', info, diceRow, bar), tiles);
         z.body.appendChild(wrap);
-        const st = { pi, wrap, diceRow, tiles, flipped: values.map(() => false), used: [true, true, true] };
+        const nodes = VALUES.map((v, i) => { const n = el('div.wf-tile' + (v === 0 ? '.star' : ''), { 'data-t': i }, el('b.wf-face', { rich: v === 0 ? '⭐' : String(v) }), el('b.wf-back', { text: '✔' })); tiles.appendChild(n); return n; });
+        const st = { pi, wrap, diceRow, tiles, info, bar: bar.firstChild, nodes, score: 0, boards: 0, flipped: VALUES.map(() => false), used: [true, true] };
         const fit = () => {
-          const w = z.body.clientWidth, h = z.body.clientHeight;
-          const cols = w > h * 1.3 ? 6 : w < h * 0.8 ? 3 : 4;
-          const rows = Math.ceil(12 / cols);
-          const dieH = Math.min(h * 0.22, w * 0.14);
-          const ts = Math.max(20, Math.min((w * 0.94) / cols - 8, (h - dieH - 40) / rows - 8));
+          const w = z.body.clientWidth, h = z.body.clientHeight, cols = w > h * 0.9 ? 5 : 3, rows = Math.ceil(10 / cols);
+          const dieH = Math.min(h * 0.24, w * 0.16);
+          const ts = Math.max(20, Math.min((w * 0.94) / cols - 10, (h - dieH * 1.5 - 24) / rows - 10));
           tiles.style.setProperty('--cols', cols);
           tiles.style.setProperty('--ts', ts + 'px');
-          wrap.style.fontSize = (ts / 4.4) + 'px';
+          wrap.style.fontSize = (ts / 4) + 'px';
           diceRow.style.fontSize = dieH + 'px';
         };
         fit();
         st.ro = new ResizeObserver(fit); st.ro.observe(z.body);
         ctx.tap(tiles, (e) => {
           const t = e.target.closest('[data-t]');
-          if (!t) return;
-          tapTile(st, +t.dataset.t);
+          if (t && !ctx.players[pi].cpu) tapTile(st, +t.dataset.t);
         });
         return st;
       });
 
-      function tapTile(st, i) {
-        if (st.flipped[i]) return;
-        const v = values[i];
-        const k = st.used.findIndex((u, d) => !u && (v === 0 || dice[d] === v));
-        if (k < 0) {
-          ctx.sound('bad');
-          const back = st.flipped.map((f, j) => (f ? j : -1)).filter((j) => j >= 0);
-          if (back.length) st.flipped[ctx.rng.pick(back)] = false;
-          st.wrap.classList.remove('oops'); void st.wrap.offsetWidth; st.wrap.classList.add('oops');
-        } else {
-          st.used[k] = true;
-          st.flipped[i] = true;
-          ctx.sound('good');
-        }
-        render(st);
-        if (st.flipped.every(Boolean)) ctx.finish({ winners: [st.pi], scores: states.map((s) => s.flipped.filter(Boolean).length), unit: 'Plättchen' });
+      /** Welche Würfel verbraucht diese Zahl? null = passt nicht. */
+      function cost(st, i) {
+        const v = VALUES[i], free = [0, 1].filter((d) => !st.used[d]);
+        if (st.flipped[i] || !free.length) return null;
+        if (v === 0) return [free[0]];
+        const one = free.find((d) => dice[d] === v);
+        if (one != null) return [one];
+        return free.length === 2 && dice[0] + dice[1] === v ? [0, 1] : null;
       }
-
+      function tapTile(st, i) {
+        if (over || st.flipped[i]) return;
+        const c = cost(st, i), node = st.nodes[i];
+        if (!c) {
+          ctx.sound('bad');
+          if (roll) { st.score = Math.max(0, st.score - 5); ctx.setScore(st.pi, st.score); }
+          st.wrap.classList.remove('oops'); void st.wrap.offsetWidth; st.wrap.classList.add('oops');
+          return;
+        }
+        c.forEach((d) => { st.used[d] = true; });
+        st.flipped[i] = true;
+        const pts = VALUES[i] || 10;
+        st.score += pts;
+        ctx.sound('good');
+        ctx.fx.pop(node, '+' + pts, { color: '#ffe14a', size: 26 });
+        if (st.flipped.every(Boolean)) {
+          st.score += BOARD_BONUS; st.boards++;
+          ctx.sound('win');
+          ctx.fx.pop(st.tiles, 'Alles umgeklappt! +' + BOARD_BONUS, { color: '#7dff9a', size: 34, ms: 1400 });
+          st.nodes.forEach((n, k) => ctx.after(k * 40, () => ctx.fx.burst(n, { n: 8, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[st.pi].color], size: 7, speed: 260 })));
+          ctx.after(650, () => { st.flipped.fill(false); render(st); });
+        }
+        ctx.setScore(st.pi, st.score);
+        render(st);
+      }
       function render(st, fresh) {
-        st.diceRow.replaceChildren(...dice.map((v, d) => { const n = D.dieEl(v, { rolling: fresh }); if (st.used[d] && v) n.classList.add('spent'); return n; }));
-        st.tiles.replaceChildren(...values.map((v, i) => el('div.wf-tile' + (st.flipped[i] ? '.done' : '') + (v === 0 ? '.star' : ''), { 'data-t': i, text: st.flipped[i] ? '✓' : v === 0 ? '★' : String(v) })));
-        ctx.setScore(st.pi, st.flipped.filter(Boolean).length);
+        st.diceRow.replaceChildren(...dice.map((v, d) => { const n = D.dieEl(v || 1, { rolling: fresh }); if (!v) n.classList.add('wait'); if (st.used[d] && v) n.classList.add('spent'); return n; }));
+        st.nodes.forEach((n, i) => n.classList.toggle('done', st.flipped[i]));
+        st.info.textContent = roll ? 'Wurf ' + roll + '/' + ROLLS : 'Gleich geht es los';
+      }
+      function cpuPlay(st) {
+        const step = () => {
+          if (over || st.used.every(Boolean)) return;
+          const can = VALUES.map((_, i) => i).filter((i) => cost(st, i));
+          // lieber zwei einzelne Zahlen als eine Summe, den Stern nur wenn sonst nichts geht
+          const pick = can.filter((i) => VALUES[i]).sort((a, b) => cost(st, a).length - cost(st, b).length || VALUES[b] - VALUES[a])[0];
+          const go = pick != null ? pick : can[0];
+          if (go == null) return;
+          tapTile(st, go);
+          ctx.after(700 + ctx.rng.int(900), step);
+        };
+        ctx.after(900 + ctx.rng.int(1600), step);
       }
 
       ctx.loop(() => {
         const now = performance.now();
-        if (now >= nextAt) {
-          round++;
-          dice = [D.roll(ctx.rng), D.roll(ctx.rng), D.roll(ctx.rng)];
-          states.forEach((s) => { s.used = [false, false, false]; render(s, true); });
-          ctx.sound('drop');
-          nextAt = now + Math.max(2600, 5000 - round * 120);
+        if (over) return;
+        states.forEach((s) => { s.bar.style.transform = 'scaleX(' + (roll ? Math.max(0, Math.min(1, (nextAt - now) / gap)) : 1) + ')'; });
+        if (now < nextAt) return;
+        if (roll >= ROLLS) {
+          over = true;
+          ctx.finish({ scores: states.map((s) => s.score), unit: 'Punkte' });
+          return;
         }
+        roll++;
+        dice = [D.roll(ctx.rng), D.roll(ctx.rng)];
+        states.forEach((s) => { s.used = [false, false]; render(s, true); if (ctx.players[s.pi].cpu) cpuPlay(s); });
+        ctx.sound('drop');
+        gap = Math.max(4000, 6200 - roll * 150);
+        nextAt = now + gap;
       });
-      states.forEach((s) => { render(s); ctx.setStatus(s.pi, 'Gleich wird gewürfelt…'); });
-      ctx.after(1600, () => states.forEach((s) => ctx.setStatus(s.pi, '')));
-      ctx.timerBar(150, () => ctx.finish({ scores: states.map((s) => s.flipped.filter(Boolean).length), unit: 'Plättchen' }));
-      return { destroy() { states.forEach((s) => s.ro.disconnect()); } };
+      states.forEach((s) => { ctx.setScore(s.pi, 0); render(s); });
+      return { dice: () => dice, states, cost, VALUES, destroy() { states.forEach((s) => s.ro.disconnect()); } };
     },
   });
 
@@ -111,7 +142,7 @@
     start(ctx) {
       const n = ctx.players.length;
       const count = ctx.players.map(() => 5);
-      let dice = [], turn = ctx.rng.int(n), bid = null, bidder = -1, reveal = false, busy = false;
+      let dice = [], turn = ctx.starter(), bid = null, bidder = -1, reveal = false, busy = false;
       const draft = ctx.players.map(() => ({ q: 1, f: 2 }));
       const peeking = ctx.players.map(() => false);
       const alive = (i) => count[i] > 0;
@@ -124,7 +155,7 @@
 
       const ui = ctx.players.map((p, pi) => {
         const hand = el('div.bl-hand');
-        const peek = el('button.bar-btn', { text: '👁', title: 'Gedrückt halten zum Ansehen' });
+        const peek = el('button.bar-btn', { html: Sym.h('auge'), title: 'Gedrückt halten zum Ansehen' });
         const qm = el('button.bar-btn', { text: '−' }), qp = el('button.bar-btn', { text: '+' }), qv = el('b.bl-q');
         const fm = el('button.bar-btn', { text: '−' }), fp = el('button.bar-btn', { text: '+' }), fv = el('span.bl-f');
         const go = el('button.bar-btn.go', { text: 'Bieten' });
@@ -169,6 +200,9 @@
         render(have);
         ctx.toast((have >= bid.q ? 'Stimmt! ' : 'Geblufft! ') + ctx.players[loser].name + ' verliert einen Würfel', 2200);
         ctx.sound(have >= bid.q ? 'bad' : 'good');
+        // Treffer nacheinander zählen, dann den Verlierer zeigen
+        revealEl.querySelectorAll('.hit').forEach((d, i) => { d.style.animationDelay = i * 130 + 'ms'; ctx.after(i * 130, () => { ctx.fx.burst(d, { n: 6, kind: 'star', colors: ['#ffe14a', '#fff'], speed: 170, size: 6 }); ctx.sound('tap'); }); });
+        ctx.after(1300, () => { ctx.fx.shake(ctx.bars[loser].inner); ctx.fx.pop(ctx.bars[loser].root, '−1 🎲', { size: 38, color: '#ff8a9a', ms: 1500 }); ctx.sound('boom'); });
         ctx.after(3600, () => {
           const left = ctx.players.map((_, i) => i).filter(alive);
           if (left.length <= 1) { ctx.finish({ winners: left, scores: count.slice(), unit: 'Würfel' }); return; }
@@ -211,7 +245,7 @@
         ctx.players.forEach((p, i) => {
           const u = ui[i];
           const showDice = peeking[i] || reveal;
-          u.hand.replaceChildren(...(alive(i) ? (showDice ? dice[i].map((v) => D.dieEl(v, { color: p.color })) : [el('span.chips', { text: count[i] + ' 🎲' })]) : [el('span.chips', { text: 'raus' })]));
+          u.hand.replaceChildren(...(alive(i) ? (showDice ? dice[i].map((v) => D.dieEl(v, { color: p.color })) : [el('span.chips', { rich: count[i] + ' 🎲' })]) : [el('span.chips', { text: 'raus' })]));
           const mine = turn === i && !p.cpu && !reveal;
           [u.qm, u.qp, u.fm, u.fp, u.go].forEach((b) => { b.disabled = !mine; });
           u.doubt.disabled = !mine || !bid;
@@ -262,7 +296,7 @@
       const n = ctx.players.length;
       const pos = ctx.players.map(() => ({}));
       const owner = {};
-      let turn = ctx.rng.int(n), temp = {}, dice = [], options = [], phase = 'roll', busy = false, rolls = 0;
+      let turn = ctx.starter(), temp = {}, dice = [], options = [], phase = 'roll', busy = false, rolls = 0;
 
       const board = el('div.gs-board');
       ctx.center.appendChild(board);
@@ -303,6 +337,8 @@
           render(true);
           ctx.toast('Pech! ' + ctx.players[turn].name + ' verliert den Zug', 1600);
           ctx.sound('bad');
+          ctx.fx.shake(board, true);
+          Object.entries(temp).forEach(([s, v]) => ctx.fx.burst(cols[s].cells[v], { n: 10, colors: ['#ffffff', ctx.players[turn].color, '#8a8f9a'], speed: 220, size: 6 }));
           busy = true;
           ctx.after(1900, () => { busy = false; endTurn(); });
           return;
@@ -319,12 +355,15 @@
         if (ctx.players[turn].cpu) ctx.after(800, () => (cpuStop() ? doStop() : doRoll()));
       }
       function doStop() {
+        if (Object.values(temp).length) ctx.sound('drop');
         Object.entries(temp).forEach(([s, v]) => {
           pos[turn][s] = v;
           if (v >= HEIGHTS[s]) {
             owner[s] = turn;
             ctx.players.forEach((_, i) => { if (i !== turn) delete pos[i][s]; });
-            ctx.sound('good');
+            ctx.sound('win');
+            const who = turn;
+            ctx.after(120, () => { ctx.fx.burst(cols[s].cells[HEIGHTS[s]], { n: 36, kind: 'star', colors: [ctx.players[who].color, '#ffe14a', '#fff'], speed: 380, size: 9 }); ctx.fx.pop(cols[s].col, 'Gipfel ' + s + '!', { rot: ctx.seatRot(who), size: 34, color: '#ffe14a', ms: 1500 }); });
           }
         });
         if (claimed(turn) >= 3) { temp = {}; render(); ctx.finish({ winners: [turn], scores: ctx.players.map((_, i) => claimed(i)), unit: 'Spalten' }); return; }
@@ -347,7 +386,9 @@
         return keys.length === 3 && (gained >= 4 || rolls >= 4);
       }
 
-      function render(fresh) {
+      // Kletterer gleiten von Feld zu Feld
+      const render = (fresh) => ctx.fx.flip(board, () => paint(fresh), { sel: '.gs-peg' });
+      function paint(fresh) {
         for (let s = 2; s <= 12; s++) {
           const { col, cells } = cols[s];
           col.classList.toggle('owned', owner[s] != null);
@@ -355,8 +396,8 @@
           for (let k = 1; k <= HEIGHTS[s]; k++) {
             const c = cells[k];
             const marks = [];
-            ctx.players.forEach((p, i) => { if (pos[i][s] === k) marks.push(el('span.gs-peg', { style: { background: p.color } })); });
-            if (temp[s] === k) marks.push(el('span.gs-peg.temp', { style: { borderColor: ctx.players[turn].color } }));
+            ctx.players.forEach((p, i) => { if (pos[i][s] === k) marks.push(el('span.gs-peg', { 'data-id': i + '-' + s, style: { background: p.color } })); });
+            if (temp[s] === k) marks.push(el('span.gs-peg.temp', { 'data-id': 't' + s, style: { borderColor: ctx.players[turn].color } }));
             c.replaceChildren(...marks);
           }
         }
@@ -404,10 +445,10 @@
     start(ctx) {
       const grid = Array.from({ length: N }, () => Array(N).fill(null));
       for (let c = 0; c < N; c++) {
-        grid[N - 1][c] = { p: 0, top: 6, north: 2, east: 3 };
-        grid[0][c] = { p: 1, top: 6, north: 5, east: 4 };
+        grid[N - 1][c] = { p: 0, top: 6, north: 2, east: 3, id: 'a' + c };
+        grid[0][c] = { p: 1, top: 6, north: 5, east: 4, id: 'b' + c };
       }
-      let turn = 0, sel = null, busy = false, lastMove = null;
+      let turn = ctx.starter() % 2, sel = null, busy = false, lastMove = null, tipDir = null;
       const fwd = (p) => (p === 0 ? -1 : 1);
       const goalRow = (p) => (p === 0 ? 0 : N - 1);
       const inB = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
@@ -478,7 +519,10 @@
       });
 
       function play(m) {
-        const lost = apply(grid, m);
+        const me = grid[m.r][m.c], lost = apply(grid, m);
+        const hits = lost.map(([r, c]) => [cells[r * N + c], ctx.players[r === m.r1 && c === m.c1 ? me.p : 1 - me.p].color]);
+        ctx.after(210, () => hits.forEach(([cell, col]) => { ctx.fx.burst(cell, { n: 26, kind: 'shard', colors: [col, '#fff', Art.darker(col, 0.3)], speed: 340, size: 9 }); ctx.fx.shake(board); }));
+        tipDir = m.jump ? null : [m.dr, m.dc];
         lastMove = [m.r1, m.c1];
         sel = null;
         ctx.sound(lost.length ? 'boom' : 'drop');
@@ -522,8 +566,15 @@
           cell.classList.toggle('target', targets.some((m) => m.r1 === r && m.c1 === c));
           cell.classList.toggle('sel', !!sel && sel[0] === r && sel[1] === c);
           cell.classList.toggle('last', !!lastMove && lastMove[0] === r && lastMove[1] === c);
-          cell.replaceChildren(...(d ? [D.dieEl(d.top, { color: ctx.players[d.p].color })] : []));
+          const die = d && D.dieEl(d.top, { color: ctx.players[d.p].color });
+          if (die && tipDir && lastMove[0] === r && lastMove[1] === c && die.animate && !Fx.calm()) {
+            // über die Kante kippen
+            const [dr, dc] = tipDir, ax = dr ? 'rotateX(' + dr * 90 + 'deg)' : 'rotateY(' + -dc * 90 + 'deg)';
+            die.animate([{ transform: 'translate(' + -dc * 100 + '%,' + -dr * 100 + '%) perspective(300px) ' + ax }, { transform: 'translate(' + -dc * 40 + '%,' + -dr * 40 + '%) perspective(300px) scale(1.15) ' + ax.replace(/90/, '35'), offset: 0.6 }, { transform: 'none' }], { duration: 230, easing: 'ease-in' });
+          }
+          cell.replaceChildren(...(die ? [die] : []));
         });
+        tipDir = null;
         ctx.setActive(turn);
         ctx.players.forEach((p, i) => {
           ctx.setScore(i, countDice(grid, i) + ' 🎲');

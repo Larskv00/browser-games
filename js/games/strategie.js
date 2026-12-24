@@ -57,17 +57,17 @@
       const fleets = ctx.players.map(() => placeFleet(ctx.rng));
       const shots = ctx.players.map(() => Array.from({ length: SEA }, () => Array(SEA).fill(0))); // 0 offen, 1 Wasser, 2 Treffer
       const alive = ctx.players.map(() => true);
-      let turn = ctx.rng.int(n), busy = false, lastShot = null;
+      let turn = ctx.starter(), busy = false, lastShot = null;
       const peek = ctx.players.map(() => false);
 
       const ui = ctx.zones.map((z, pi) => {
-        const grid = el('div.ss-grid');
+        const grid = el('div.ss-grid', { style: { '--boom': Sym.url('knall') } });
         const cells = [];
         for (let r = 0; r < SEA; r++) for (let c = 0; c < SEA; c++) {
           const cell = el('div.ss-cell', { 'data-r': r, 'data-c': c });
           grid.appendChild(cell); cells.push(cell);
         }
-        const eye = el('button.zone-btn.ss-eye', { text: '👁' });
+        const eye = el('button.zone-btn.ss-eye', { html: Sym.h('auge') });
         const wrap = el('div.ss-wrap', grid, eye);
         z.body.appendChild(wrap);
         ctx.tap(grid, (e) => {
@@ -87,6 +87,9 @@
         if (shots[target][r][c]) { ctx.sound('bad'); return; }
         const idx = fleets[target].occ[r][c];
         lastShot = { target, r, c };
+        const cellEl = ui[target].cells[r * SEA + c];
+        if (idx < 0) ctx.fx.burst(cellEl, { n: 14, colors: ['#dff6ff', '#8fd8ff', '#ffffff'], speed: 220, up: 160, size: 5, ring: 40, life: 0.6 });
+        else ctx.fx.burst(cellEl, { n: 26, kind: 'shard', colors: ['#ffe14a', '#ff8a2a', '#ff4a2a', '#5a5a66'], speed: 380, size: 8, glow: 90, life: 0.7 });
         if (idx < 0) {
           shots[target][r][c] = 1;
           ctx.sound('drop');
@@ -159,7 +162,7 @@
             cell.className = 'ss-cell' + (v === 1 ? ' miss' : v === 2 ? ' hit' : '') + (sunk ? ' sunk' : '') + (idx >= 0 && (peek[pi] || !alive[pi] || ctx.over) ? ' ship' : '') +
               (lastShot && lastShot.target === pi && lastShot.r === r && lastShot.c === c ? ' last' : '');
           });
-          ctx.setScore(pi, shipsLeft(pi) + ' ⛴');
+          ctx.setScore(pi, shipsLeft(pi) + ' Schiffe');
           ctx.setStatus(pi, !alive[pi] ? 'versenkt' : pi === turn ? (p.cpu ? 'zielt…' : 'Schieße auf ein fremdes Meer') : '');
         });
       }
@@ -213,7 +216,7 @@
       const n = ctx.players.length;
       const b = revSetup(n);
       const N = b.length;
-      let turn = 0, busy = false, last = null, passes = 0;
+      let turn = ctx.starter(), busy = false, last = null, passes = 0;
       const board = el('div.rv-board', { style: { '--n': N } });
       const cells = [];
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const cell = el('div.rv-cell', { 'data-r': r, 'data-c': c }); board.appendChild(cell); cells.push(cell); }
@@ -231,6 +234,7 @@
         f.forEach(([y, x]) => { b[y][x] = turn; });
         last = { r, c, f };
         ctx.sound(f.length >= 5 ? 'good' : 'drop');
+        if (f.length >= 4) ctx.fx.pop(cells[r * N + c], '+' + f.length, { size: Math.min(70, 30 + f.length * 3), color: '#ffe14a', rot: ctx.seatRot(turn) });
         passes = 0;
         advance();
       }
@@ -287,8 +291,13 @@
           if (!disc) { disc = el('div.rv-disc'); cell.appendChild(disc); }
           if (disc.dataset.p !== String(v)) {
             disc.dataset.p = v;
-            disc.style.setProperty('--pc', ctx.players[v].color);
-            if (flipped.has(i)) { disc.classList.remove('flip'); void disc.offsetWidth; disc.classList.add('flip'); }
+            const paint = () => disc.style.setProperty('--pc', ctx.players[v].color);
+            if (flipped.has(i)) {
+              // Steine drehen sich nacheinander um, vom gesetzten Stein aus
+              const wait = Math.max(Math.abs(r - last.r), Math.abs(c - last.c)) * 80;
+              disc.classList.remove('flip'); void disc.offsetWidth; disc.style.animationDelay = wait + 'ms'; disc.classList.add('flip');
+              setTimeout(paint, wait + 170);
+            } else paint();
           }
         });
         ctx.setActive(turn);
@@ -345,7 +354,7 @@
       const Q = N / 3;
       const lines = pgLines(N);
       let b = Array(N * N).fill(-1);
-      let turn = ctx.rng.int(n), phase = 'place', busy = false, lastCell = -1, lastQ = -1;
+      let turn = ctx.starter(), phase = 'place', busy = false, lastCell = -1, lastQ = -1;
 
       const board = el('div.pg-board', { style: { '--q': Q } });
       const quads = [];
@@ -400,6 +409,8 @@
       }
       function over(w) {
         ctx.setActive(null); phase = 'over';
+        const hit = new Set(lines.filter((l) => b[l[0]] >= 0 && l.every((i) => b[i] === b[l[0]])).flat());
+        board.querySelectorAll('.pg-cell').forEach((cell) => { if (hit.has(+cell.dataset.i)) { cell.classList.add('five'); ctx.fx.burst(cell, { n: 14, kind: 'star', colors: [ctx.players[b[+cell.dataset.i]].color, '#ffffff', '#ffe14a'], speed: 280, size: 7, ring: 50 }); } });
         ctx.finish({ winners: w, note: w.length > 1 ? 'Gleichzeitig fünf in einer Reihe' : w.length ? '' : 'Brett voll' });
       }
       function evalBoard(bb, me) {
@@ -465,8 +476,8 @@
           cell.classList.toggle('last', i === lastCell);
           let ball = cell.firstChild;
           if (v < 0) { if (ball) ball.remove(); return; }
-          if (!ball) { ball = el('div.pg-ball'); cell.appendChild(ball); }
-          ball.style.background = ctx.players[v].color;
+          if (!ball) { ball = el('div.pg-ball.kugel'); cell.appendChild(ball); }
+          ball.style.backgroundColor = ctx.players[v].color;
         });
         board.classList.toggle('rotating', phase === 'rotate' && !ctx.players[turn].cpu);
         quads.forEach((qd, q) => qd.classList.toggle('lastq', q === lastQ));
@@ -568,10 +579,10 @@
       const n = ctx.players.length;
       let b = abSetup(n);
       const kills = ctx.players.map(() => 0);
-      let turn = 0, sel = [], busy = false, plies = 0, lastBalls = new Set();
+      let turn = ctx.starter(), sel = [], busy = false, plies = 0, lastBalls = new Set(), moving = null, shift = [0, 0];
       const svg = Brett.svg('-5.4 -4.4 10.8 8.8', 'ab-board');
-      svg.appendChild(s('polygon', { points: [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]].map(([x, y]) => (x * 5.1 * 1.0) + ',' + (y * 5.1)).join(' '), class: 'ab-frame', transform: 'rotate(30)' }));
-      for (const k of b.keys()) { const [q, r] = k.split(',').map(Number); const [x, y] = px(q, r); svg.appendChild(s('circle', { cx: x, cy: y, r: 0.4, class: 'ab-hole' })); }
+      svg.appendChild(s('polygon', { points: [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]].map(([x, y]) => (x * 5.1 * 1.0) + ',' + (y * 5.1)).join(' '), class: 'ab-frame', fill: Kit.tex(svg, 'metalbronze', 5), transform: 'rotate(30)' }));
+      for (const k of b.keys()) { const [q, r] = k.split(',').map(Number); const [x, y] = px(q, r); svg.appendChild(s('circle', { cx: x, cy: y, r: 0.45, fill: Kit.lin(svg, ['#1c120a', '#c79a6a']) })); svg.appendChild(s('circle', { cx: x, cy: y, r: 0.4, fill: Kit.rad(svg, ['#0c0805', '#2e1f14', '#6b4a30'], 0.5, 0.35, 0.75), class: 'ab-hole' })); }
       const layer = s('g');
       svg.appendChild(layer);
       ctx.center.appendChild(svg);
@@ -602,14 +613,25 @@
         return abMoves(b, turn).filter((m) => m.balls.length === sel.length && sel.every((k) => m.balls.includes(k)));
       }
       function play(m) {
+        const old = b;
         b = abApply(b, m);
         plies++;
-        const [dq, dr] = HEX[m.dir];
+        const [dq, dr] = HEX[m.dir], [sx, sy] = px(dq, dr), who = turn;
+        moving = new Set([...m.balls, ...m.push].filter((k) => k !== m.off).map((k) => { const [q, r] = k.split(',').map(Number); return hk(q + dq, r + dr); }));
+        shift = [sx, sy];
         lastBalls = new Set(m.balls.map((k) => { const [q, r] = k.split(',').map(Number); return hk(q + dq, r + dr); }));
         sel = [];
         if (m.off) {
           kills[turn]++;
           ctx.sound('boom');
+          { // die gestoßene Kugel rollt über den Rand
+            const [q, r] = m.off.split(',').map(Number), [x, y] = px(q, r), c = ctx.players[old.get(m.off)].color;
+            const g = s('g', { class: 'ab-ball' }, Kit.ball(svg, 0.44, c, 'ab-body'));
+            svg.appendChild(g);
+            if (Fx.calm()) g.remove();
+            else g.animate([{ transform: 'translate(' + x + 'px,' + y + 'px)' }, { transform: 'translate(' + (x + sx * 1.1) + 'px,' + (y + sy * 1.1) + 'px)', offset: 0.35 }, { transform: 'translate(' + (x + sx * 1.9) + 'px,' + (y + sy * 1.9) + 'px) scale(.2)', opacity: 0 }], { duration: 620, easing: 'ease-in' }).onfinish = () => g.remove();
+            ctx.after(330, () => ctx.fx.burst(g, { n: 24, kind: 'shard', colors: [c, '#ffffff', ctx.players[who].color], speed: 360, size: 8 }));
+          }
           ctx.toast(ctx.players[turn].name + ' stößt eine Kugel vom Brett! (' + kills[turn] + '/3)', 1400);
           if (kills[turn] >= 3) { render(); ctx.setActive(null); ctx.finish({ winners: [turn], scores: kills.slice(), unit: 'gestoßen' }); return; }
         } else ctx.sound(m.push.length ? 'flap' : 'drop');
@@ -667,8 +689,9 @@
           const [q, r] = k.split(',').map(Number);
           const [x, y] = px(q, r);
           if (p >= 0) {
-            layer.appendChild(s('g', { class: 'ab-ball' + (sel.includes(k) ? ' sel' : '') + (lastBalls.has(k) ? ' last' : ''), 'data-k': k, transform: 'translate(' + x + ' ' + y + ')' },
-              s('circle', { r: 0.44, style: { fill: ctx.players[p].color } }), s('circle', { r: 0.16, cx: -0.12, cy: -0.14, class: 'ab-shine' })));
+            const g = layer.appendChild(s('g', { class: 'ab-ball' + (sel.includes(k) ? ' sel' : '') + (lastBalls.has(k) ? ' last' : ''), 'data-k': k, transform: 'translate(' + x + ' ' + y + ')' },
+              Kit.ball(svg, 0.44, ctx.players[p].color, 'ab-body')));
+            if (moving && moving.has(k) && !Fx.calm()) g.animate([{ transform: 'translate(' + (x - shift[0]) + 'px,' + (y - shift[1]) + 'px)' }, { transform: 'translate(' + (x + shift[0] * 0.07) + 'px,' + (y + shift[1] * 0.07) + 'px)', offset: 0.8 }, { transform: 'translate(' + x + 'px,' + y + 'px)' }], { duration: 300, easing: 'ease-out' });
           } else layer.appendChild(s('circle', { cx: x, cy: y, r: 0.46, class: 'ab-free', 'data-k': k }));
           void movable;
         }
@@ -678,6 +701,7 @@
           const g = s('g', { class: 'ab-tgt', 'data-k': t, transform: 'translate(' + x + ' ' + y + ')' }, s('circle', { r: 0.46, class: 'ab-tgt-hit' }), s('circle', { r: 0.2, class: 'ab-tgt-dot' }));
           layer.appendChild(g);
         }
+        moving = null;
         ctx.setActive(turn);
         ctx.players.forEach((p, pi) => {
           ctx.setScore(pi, kills[pi] + '/3');

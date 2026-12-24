@@ -1,4 +1,4 @@
-/* Poker: Texas Hold'em und Omaha (No Limit, mit Zeitlimit pro Zug) sowie Klopf-Poker (beste Hand am Ende, Schwächster verliert ein Leben). */
+/* Poker: Texas Hold'em und Omaha (No Limit, mit Zeitlimit pro Zug). */
 (function () {
   'use strict';
   const { el } = U;
@@ -23,7 +23,7 @@
       const HOLE = cfg.omaha ? 4 : 2;
       const MAX_HANDS = 15, TURN_SEC = 30;
       const stacks = ctx.players.map(() => 1000);
-      let blinds = [10, 20], handNo = 0, dealer = ctx.rng.int(n);
+      let blinds = [10, 20], handNo = 0, dealer = ctx.starter();
       let deck, hole, board, folded, allin, bet, contrib, cur, minRaise, toAct, acted, street, phase = 'wait', busy = false, turnStart = 0, raiseTo = 0, result = null;
       const eyes = ctx.players.map(() => false);
 
@@ -37,16 +37,19 @@
 
       const ui = ctx.players.map((p, pi) => {
         const hand = el('div.hand.pk-hand');
-        const eye = el('button.bar-btn.pk-eye', { text: '👁' });
+        const eye = el('button.bar-btn.pk-eye', { html: Sym.h('auge') });
         const fold = el('button.bar-btn', { text: 'Passen' });
         const call = el('button.bar-btn.go', { text: 'Schieben' });
         const minus = el('button.bar-btn', { text: '−' }), plus = el('button.bar-btn', { text: '+' }), amt = el('b.pk-amt');
         const raise = el('button.bar-btn', { text: 'Setzen' });
         const all = el('button.bar-btn', { text: 'All-in' });
         const pick = el('span.bl-pick', minus, amt, plus);
-        ctx.bars[pi].controls.append(hand, eye, fold, call, pick, raise, all);
+        const acts = el('div.pk-acts', fold, call, pick, raise, all);
+        ctx.bars[pi].controls.append(hand, eye, acts);
         const mine = () => !p.cpu && !busy && phase === 'bet' && toAct === pi;
-        ctx.tap(eye, () => { if (!p.cpu) { eyes[pi] = !eyes[pi]; render(); } });
+        const look = () => { if (!p.cpu && phase !== 'runout') { eyes[pi] = !eyes[pi]; ctx.sound('flap'); render(); } };
+        ctx.tap(eye, look);
+        ctx.tap(hand, look);
         ctx.tap(fold, () => { if (mine()) act(pi, 'fold'); });
         ctx.tap(call, () => { if (mine()) act(pi, 'call'); });
         ctx.tap(minus, () => { if (mine()) { raiseTo = Math.max(minRaiseTo(pi), raiseTo - blinds[1]); render(); } });
@@ -66,6 +69,7 @@
       function pay(i, amount) {
         const a = Math.min(amount, stacks[i]);
         stacks[i] -= a; bet[i] += a; contrib[i] += a;
+        if (a) ctx.fx.coins(ctx.bars[i].root, potBox, { n: 1 + Math.log2(1 + a / blinds[0]) * 2, color: ctx.players[i].color });
         if (stacks[i] === 0) allin[i] = true;
       }
       function newHand() {
@@ -124,6 +128,7 @@
           }
         }
         acted.add(i);
+        eyes[i] = false; // nach dem Zug sind die eigenen Karten wieder verdeckt
         const label = type === 'fold' ? 'passt' : type === 'call' ? (bet[i] === 0 || (cur === bet[i] && contrib[i] === bet[i] && cur === 0) ? 'schiebt' : allin[i] ? 'All-in' : 'geht mit') : allin[i] ? 'All-in ' + bet[i] : 'erhöht auf ' + bet[i];
         lastAction[i] = label;
         toAct = nextFrom(i, actionable);
@@ -169,7 +174,7 @@
           ws.forEach((w) => { won[w] += share; });
           won[ws[0]] += pt.amount - share * ws.length;
         });
-        won.forEach((w, i) => { stacks[i] += w; });
+        won.forEach((w, i) => { stacks[i] += w; if (w) cheer(i, w); });
         const winners = won.map((w, i) => (w > 0 ? i : -1)).filter((i) => i >= 0);
         result = { ev, won, winners };
         ctx.sound('win');
@@ -178,10 +183,15 @@
         busy = true;
         ctx.after(4200, () => { busy = false; newHand(); });
       }
+      function cheer(i, w) {
+        ctx.fx.coins(potBox, ctx.bars[i].root, { n: 12, color: '#ffc81c' });
+        ctx.after(600, () => { ctx.fx.pop(ui[i].hand, '+' + w, { size: 40, color: '#ffe14a', ms: 1500 }); ctx.fx.burst(ui[i].hand, { n: 26, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[i].color], speed: 380, size: 8 }); });
+      }
       function awardFold(w) {
         phase = 'show';
         const total = potTotal();
         stacks[w] += total;
+        cheer(w, total);
         result = { won: ctx.players.map((_, i) => (i === w ? total : 0)), winners: [w] };
         ctx.toast(ctx.players[w].name + ' gewinnt ' + total, 1500);
         ctx.sound('good');
@@ -224,7 +234,8 @@
         });
       }
 
-      function render() {
+      const render = ctx.fx.cards(paint, () => info);
+      function paint() {
         // Mitte
         boardBox.replaceChildren(...Array.from({ length: 5 }, (_, k) => {
           const c = board && board[k];
@@ -280,7 +291,7 @@
     icon: svgBox('#145c3c', miniCard(34, 52, 'A', false, -12) + miniCard(52, 50, 'A', true, 8) + '<circle cx="74" cy="74" r="10" fill="#ffc83d" stroke="#b98400" stroke-width="3"/><circle cx="70" cy="28" r="8" fill="#ff4f6d" stroke="#fff" stroke-width="2" stroke-dasharray="3 2"/>'),
     description: 'No-Limit-Poker mit zwei eigenen Karten und fünf Gemeinschaftskarten. 30 Sekunden pro Zug.',
     rules: [
-      'Jeder bekommt 2 verdeckte Karten. Tippe 👁, um sie zu sehen oder wieder zu verdecken.',
+      'Jeder bekommt 2 verdeckte Karten. Tippe 👁 oder deine Karten an, um sie zu sehen. Nach deinem Zug werden sie wieder verdeckt.',
       'In vier Setzrunden (vor dem Flop, Flop, Turn, River) kannst du passen, schieben, mitgehen, setzen oder erhöhen. Es gibt kein Limit, All-in ist jederzeit möglich.',
       'Die beste Fünf-Karten-Hand aus deinen 2 Karten und den 5 offenen Karten gewinnt den Pot. Nebentöpfe werden automatisch verteilt.',
       'Du hast 30 Sekunden pro Zug, danach wird geschoben oder gepasst. Die Blinds steigen alle 4 Hände. Nach 15 Händen gewinnt, wer die meisten Chips hat.',
@@ -298,161 +309,5 @@
       'No Limit, 30 Sekunden pro Zug, Blinds steigen alle 4 Hände. Nach 15 Händen gewinnt, wer die meisten Chips hat.',
     ],
     start: holdem({ omaha: true }),
-  });
-
-  /* ======================================================= Klopf-Poker */
-  Table.register({
-    id: 'klopfpoker', name: 'Klopf-Poker', category: 'Karten', accent: '#b5562a',
-    minPlayers: 2, maxPlayers: 4, defaultPlayers: 3, cpu: true, layout: 'board',
-    icon: svgBox('#5a2a14', miniCard(30, 54, '9', true, -14) + miniCard(46, 50, '9', false, -4) + miniCard(62, 50, '9', true, 6) + '<text x="74" y="34" font-size="22" text-anchor="middle">✊</text>'),
-    description: 'Tausche Karten, bis du eine starke Pokerhand hast, und klopfe. Die schwächste Hand verliert ein Leben.',
-    rules: [
-      'Jeder hat 5 Karten. Wer dran ist, sieht seine Karten offen (sonst 👁 zum Ansehen).',
-      'Nimm die oberste Karte vom Stapel oder vom Ablagestapel und lege dann eine Karte aus deiner Hand ab.',
-      'Statt zu ziehen kannst du klopfen. Dann sind alle anderen noch einmal dran, danach werden die Pokerhände verglichen.',
-      'Die schwächste Hand verliert ein Leben (hat der Klopfer die schwächste, verliert er zwei). Wer keine Leben mehr hat, scheidet aus. Der Letzte gewinnt.',
-    ],
-    start(ctx) {
-      const n = ctx.players.length;
-      const lives = ctx.players.map(() => 3);
-      let deck, discard, hands, turn = ctx.rng.int(n), phase = 'draw', knocker = -1, lastTurns = 0, busy = false, round = 0, turnsInRound = 0, result = null;
-      const eyes = ctx.players.map(() => false);
-      const alive = (i) => lives[i] > 0;
-
-      const mid = el('div.kp-mid');
-      const stock = el('div.kp-stack', { 'data-src': 'deck' });
-      const pile = el('div.kp-stack', { 'data-src': 'discard' });
-      const label = el('div.pk-info');
-      mid.append(label, el('div.kp-row', stock, pile));
-      ctx.center.appendChild(mid);
-      ctx.tap(mid, (e) => {
-        const t = e.target.closest('[data-src]');
-        if (!t || busy || phase !== 'draw' || ctx.players[turn].cpu) return;
-        draw(t.dataset.src);
-      });
-      const ui = ctx.players.map((p, pi) => {
-        const hand = el('div.hand.pk-hand');
-        const eye = el('button.bar-btn.pk-eye', { text: '👁' });
-        const knock = el('button.bar-btn.go', { text: 'Klopfen ✊' });
-        ctx.bars[pi].controls.append(hand, eye, knock);
-        ctx.tap(eye, () => { if (!p.cpu) { eyes[pi] = !eyes[pi]; render(); } });
-        ctx.tap(knock, () => { if (!p.cpu && !busy && turn === pi && phase === 'draw' && canKnock()) doKnock(); });
-        ctx.tap(hand, (e) => {
-          const c = e.target.closest('.card');
-          if (!c || p.cpu || busy || turn !== pi || phase !== 'discard') return;
-          doDiscard(+c.dataset.i);
-        });
-        return { hand, eye, knock };
-      });
-      const canKnock = () => knocker < 0 && turnsInRound >= n;
-
-      function newRound() {
-        const al = ctx.players.map((_, i) => i).filter(alive);
-        if (al.length <= 1) { ctx.setActive(null); ctx.finish({ winners: al, scores: lives.slice(), unit: 'Leben' }); return; }
-        round++;
-        deck = C.deck(ctx.rng);
-        hands = ctx.players.map((_, i) => (alive(i) ? [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()] : []));
-        discard = [deck.pop()];
-        knocker = -1; lastTurns = 0; turnsInRound = 0; result = null; phase = 'draw';
-        if (!alive(turn)) turn = next(turn);
-        eyes.fill(false);
-        ctx.sound('flap');
-        render();
-        if (ctx.players[turn].cpu) cpuTurn();
-      }
-      const next = (i) => { for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (alive(j)) return j; } return i; };
-      function draw(src) {
-        if (src === 'deck') { if (!deck.length) { const top = discard.pop(); deck = ctx.rng.shuffle(discard); discard = [top]; } hands[turn].push(deck.pop()); }
-        else hands[turn].push(discard.pop());
-        ctx.sound('tap');
-        phase = 'discard';
-        render();
-      }
-      function doDiscard(i) {
-        const c = hands[turn].splice(i, 1)[0];
-        discard.push(c);
-        ctx.sound('drop');
-        endTurn();
-      }
-      function doKnock() {
-        knocker = turn;
-        ctx.toast(ctx.players[turn].name + ' klopft!', 1300);
-        ctx.sound('boom');
-        endTurn();
-      }
-      function endTurn() {
-        turnsInRound++;
-        if (knocker >= 0) {
-          if (turn !== knocker) lastTurns++;
-          const others = ctx.players.filter((_, i) => i !== knocker && alive(i)).length;
-          if (lastTurns >= others) return showdown();
-        }
-        turn = next(turn);
-        phase = 'draw';
-        render();
-        if (ctx.players[turn].cpu) cpuTurn();
-      }
-      function showdown() {
-        phase = 'show';
-        const al = ctx.players.map((_, i) => i).filter(alive);
-        const ev = {};
-        al.forEach((i) => { ev[i] = P.best(hands[i]); });
-        const worst = Math.min(...al.map((i) => ev[i].score));
-        const losers = al.filter((i) => ev[i].score === worst);
-        losers.forEach((i) => { lives[i] = Math.max(0, lives[i] - (i === knocker ? 2 : 1)); });
-        result = { ev, losers };
-        ctx.sound('bad');
-        ctx.toast(losers.map((i) => ctx.players[i].name).join(', ') + ' verliert' + (losers.some((i) => i === knocker) ? ' (Klopfer: 2 Leben)' : ' ein Leben'), 2200);
-        render();
-        busy = true;
-        ctx.after(3800, () => { busy = false; turn = next(knocker); newRound(); });
-      }
-      function cpuTurn() {
-        busy = true;
-        ctx.after(800, () => {
-          const h = hands[turn];
-          const now = P.best(h).score;
-          const cat = P.category(now);
-          if (canKnock() && (cat >= 2 || (cat >= 1 && turnsInRound > n * 3) || (turnsInRound > n * 5))) { busy = false; doKnock(); return; }
-          // Ablagekarte nehmen, wenn sie hilft
-          const top = discard[discard.length - 1];
-          const bestWith = (cards) => Math.max(...cards.map((_, k) => P.best(cards.filter((__, j) => j !== k)).score));
-          const src = top && bestWith(h.concat([top])) > now ? 'discard' : 'deck';
-          draw(src);
-          ctx.after(650, () => {
-            const hh = hands[turn];
-            let bi = 0, bv = -1;
-            hh.forEach((_, k) => { const v = P.best(hh.filter((__, j) => j !== k)).score + (hh[k].r === 1 ? 0 : 0); if (v > bv || (v === bv && P.val(hh[k]) < P.val(hh[bi]))) { bv = v; bi = k; } });
-            busy = false;
-            doDiscard(bi);
-          });
-        });
-      }
-      function render() {
-        stock.replaceChildren(deck.length ? C.cardEl(deck[deck.length - 1], false) : C.slotEl(''));
-        pile.replaceChildren(discard.length ? C.cardEl(discard[discard.length - 1], true) : C.slotEl(''));
-        const human = !ctx.players[turn].cpu && phase === 'draw' && !busy;
-        stock.classList.toggle('pick', human); pile.classList.toggle('pick', human && discard.length > 0);
-        label.textContent = 'Runde ' + round + (knocker >= 0 ? ' · ' + ctx.players[knocker].name + ' hat geklopft' : '');
-        ctx.setActive(phase === 'show' ? null : turn);
-        ctx.players.forEach((p, pi) => {
-          const u = ui[pi];
-          const h = hands[pi] || [];
-          const open = phase === 'show' || (!p.cpu && (eyes[pi] || (turn === pi && phase !== 'show')));
-          showHand(u.hand, h, open, result && result.ev[pi] ? new Set(result.ev[pi].cards) : null);
-          u.hand.classList.toggle('discarding', turn === pi && phase === 'discard' && !p.cpu);
-          u.eye.hidden = p.cpu || !h.length;
-          u.knock.hidden = !(turn === pi && !p.cpu && phase === 'draw' && canKnock());
-          ctx.setScore(pi, '♥'.repeat(lives[pi]) || '✕');
-          let msg = '';
-          if (!alive(pi)) msg = 'ausgeschieden';
-          else if (phase === 'show' && result) msg = result.ev[pi].name + (result.losers.includes(pi) ? ' · verliert' : '');
-          else if (turn === pi) msg = p.cpu ? 'ist dran…' : phase === 'draw' ? 'Karte ziehen oder klopfen' : 'Karte ablegen';
-          else if (pi === knocker) msg = 'hat geklopft';
-          ctx.setStatus(pi, msg);
-        });
-      }
-      newRound();
-    },
   });
 })();
