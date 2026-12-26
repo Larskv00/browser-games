@@ -154,6 +154,7 @@
         stockNode.dataset.loc = 'stock';
         nodes.push(C.place(stockNode, x(0), g, cw));
         if (stock.length > 1) stockNode.appendChild(el('span.badge', { text: stock.length }));
+        if (waste.length > 1) nodes.push(C.place(C.cardEl(waste[waste.length - 2]), x(1), g, cw));
         if (waste.length) {
           const wn = C.cardEl(top(waste));
           wn.dataset.loc = 'waste';
@@ -161,8 +162,9 @@
           nodes.push(C.place(wn, x(1), g, cw));
         }
         for (let f = 0; f < 4; f++) {
-          const t = top(found[f]);
-          const n = t ? C.cardEl(t) : C.slotEl(C.SUITS[f] ? '' : '');
+          const t = top(found[f]), under = found[f][found[f].length - 2];
+          if (under) nodes.push(C.place(C.cardEl(under), x(3 + f), g, cw));
+          const n = t ? C.cardEl(t) : C.slotEl('A');
           n.dataset.loc = 'found:' + f;
           if (sel && sel.p === 'found' && sel.i === f) n.classList.add('sel');
           nodes.push(C.place(n, x(3 + f), g, cw));
@@ -190,7 +192,7 @@
         }
         if (flash && flash.p === 'waste') nodes.find((n) => n.dataset.loc === 'waste')?.classList.add('shake');
         flash = null;
-        st.body.replaceChildren(...nodes);
+        st.paint(nodes);
       }
 
       return { render };

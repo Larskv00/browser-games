@@ -1,119 +1,110 @@
-/* Farbjagd: Felder in der eigenen Farbe blitzen auf, schnell antippen. Falsche Farben kosten Punkte. */
+/* Farbjagd: gemeinsames Feld, überall wachsen Steine in den Farben der Spieler. Wer seine Farbe früh antippt, bekommt mehr. */
 (function () {
   'use strict';
-  const SECONDS = 60;
-  const DECOYS = ['#ff4f6d', '#3da5ff', '#35d07f', '#ffc83d', '#b06bff'];
+  const SECONDS = 40, GRAY = 4;
+  const FACE = ['▲', '●', '■', '◆', '✖']; // Zeichen je Farbe, damit die Farben auch ohne Farbsehen unterscheidbar sind
 
   Table.register({
     id: 'farbjagd',
     name: 'Farbjagd',
     category: 'Geschick',
     accent: '#ffc83d',
-    minPlayers: 1, maxPlayers: 4, defaultPlayers: 2,
-    layout: 'zones',
+    minPlayers: 1, maxPlayers: 4, defaultPlayers: 2, cpu: true,
+    layout: 'board',
     icon: '<svg viewBox="0 0 100 100">' + Array.from({ length: 9 }, (_, i) => {
       const r = Math.floor(i / 3), c = i % 3;
       const col = i === 4 ? '#ffc83d' : i === 0 ? '#3da5ff' : i === 7 ? '#ffc83d' : '#26304f';
       return '<rect x="' + (12 + c * 26) + '" y="' + (12 + r * 26) + '" width="23" height="23" rx="6" fill="' + col + '"/>';
     }).join('') + '<circle cx="62" cy="62" r="8" fill="none" stroke="#fff" stroke-width="3"/></svg>',
-    description: 'Tippe so schnell du kannst auf die Felder in deiner Farbe.',
+    description: 'Auf dem gemeinsamen Feld wachsen Steine in allen Farben. Tippe blitzschnell nur auf deine.',
     rules: [
-      'In deinem Bereich leuchten Felder in verschiedenen Farben auf.',
-      'Tippe nur die Felder in deiner Farbe an: +1 Punkt.',
-      'Eine falsche Farbe kostet einen Punkt.',
-      'Es wird immer schneller. Nach ' + SECONDS + ' Sekunden gewinnt die höchste Punktzahl.',
+      'Alle spielen gleichzeitig am selben Feld. Jeder jagt nur Steine in seiner eigenen Farbe.',
+      'Ein frisch gewachsener Stein bringt 3 Punkte, ein größerer 2, ein ausgewachsener 1. Danach verschwindet er.',
+      'Tippst du auf eine fremde Farbe, bekommt der andere die Punkte. Graue Steine mit ✖ kosten jeden, der gerade führt, 2 Punkte.',
+      'Eine Runde dauert ' + SECONDS + ' Sekunden und wird immer schneller.',
     ],
 
     start(ctx) {
-      const { el } = ctx;
+      const { el, rng } = ctx, n = ctx.players.length;
       const scores = ctx.players.map(() => 0);
-      const startT = performance.now();
-
-      const zones = ctx.zones.map((z, pi) => {
-        const grid = el('div.fj-grid');
-        z.body.appendChild(grid);
-        const st = { pi, grid, cells: [], cols: 4, rows: 4 };
-        const myColor = ctx.players[pi].color;
-        const decoys = DECOYS.filter((c) => c !== myColor);
-
-        function build() {
-          const w = z.body.clientWidth, h = z.body.clientHeight;
-          const ratio = w / Math.max(1, h);
-          const cols = ratio > 2.2 ? 7 : ratio > 1.4 ? 5 : ratio < 0.7 ? 3 : 4;
-          const rows = ratio > 2.2 ? 3 : ratio < 0.7 ? 5 : ratio > 1.4 ? 3 : 4;
-          if (st.cells.length && cols === st.cols && rows === st.rows) return;
-          st.cols = cols; st.rows = rows;
-          grid.style.setProperty('--cols', cols);
-          grid.style.setProperty('--rows', rows);
-          grid.innerHTML = '';
-          st.cells = [];
-          for (let i = 0; i < cols * rows; i++) {
-            const cell = el('div.fj-cell', { 'data-i': i });
-            const c = { el: cell, color: null, until: 0 };
-            ctx.tap(cell, () => hit(st, c));
-            grid.appendChild(cell);
-            st.cells.push(c);
-          }
-        }
-        build();
-        const ro = new ResizeObserver(build);
-        ro.observe(z.body);
-        st.ro = ro;
-        st.myColor = myColor;
-        st.decoys = decoys;
-        return st;
+      const grid = el('div.fj-grid');
+      ctx.center.appendChild(grid);
+      const cells = Array.from({ length: 28 }, (_, i) => {
+        const node = el('div.fj-cell', { 'data-i': i });
+        const c = { el: node, who: -1, t: 0, life: 1, tile: null };
+        ctx.tap(node, () => hit(c, -1));
+        grid.appendChild(node);
+        return c;
       });
+      const fit = () => {
+        const w = ctx.center.clientWidth, h = ctx.center.clientHeight, cols = w > h * 1.1 ? 7 : w < h * 0.9 ? 4 : 5;
+        grid.style.setProperty('--cols', cols);
+        const rows = Math.ceil(28 / cols);
+        grid.style.setProperty('--fs', Math.min(w * 0.96 / cols, h * 0.94 / rows) + 'px');
+      };
+      fit();
+      const ro = new ResizeObserver(fit);
+      ro.observe(ctx.center);
 
-      function hit(st, c) {
-        if (!c.color) return;
-        if (c.color === st.myColor) {
-          scores[st.pi]++;
-          ctx.sound('good');
-          c.el.classList.add('hit');
+      const start = performance.now();
+      const age = (c) => (performance.now() - c.t) / c.life;
+      const worth = (c) => (age(c) < 0.38 ? 3 : age(c) < 0.72 ? 2 : 1);
+
+      function hit(c, by) {
+        if (c.who < 0) return;
+        const who = c.who;
+        if (who === GRAY) {
+          const top = Math.max(...scores);
+          ctx.sound('boom');
+          ctx.fx.burst(c.el, { n: 16, colors: ['#8a90a0', '#454a58', '#fff'], kind: 'shard', size: 9, speed: 330 });
+          scores.forEach((s, i) => { if (s === top && s > 0) add(i, -2); });
         } else {
-          scores[st.pi] = Math.max(0, scores[st.pi] - 1);
-          ctx.sound('bad');
-          c.el.classList.add('miss');
+          const v = worth(c);
+          add(who, v);
+          if (by < 0) ctx.sound(v === 3 ? 'good' : 'tap');
+          ctx.fx.burst(c.el, { n: 6 + v * 4, colors: [ctx.players[who].color, '#fff', Art.lighter(ctx.players[who].color, 0.5)], kind: 'shard', size: 9, speed: 260 + v * 50 });
+          ctx.fx.pop(c.el, '+' + v, { rot: ctx.seatRot(who), color: '#fff', size: 26 + v * 6 });
         }
-        ctx.setScore(st.pi, scores[st.pi]);
-        c.color = null;
-        c.el.style.background = '';
-        const node = c.el;
-        ctx.after(220, () => node.classList.remove('hit', 'miss'));
+        clear(c);
+      }
+      function add(i, v) { scores[i] = Math.max(0, scores[i] + v); ctx.setScore(i, scores[i]); }
+      function clear(c) { c.who = -1; if (c.tile) c.tile.remove(); c.tile = null; }
+
+      // Alle Farben kommen gleich oft: Beutel mit je zwei Steinen pro Spieler, dazu ab und zu ein grauer
+      let bag = [];
+      function next() {
+        if (!bag.length) {
+          ctx.players.forEach((_, i) => bag.push(i, i));
+          bag.push(GRAY);
+          if (n === 1) bag.push(GRAY, GRAY);
+          rng.shuffle(bag);
+        }
+        return bag.pop();
+      }
+      function spawn(life) {
+        const free = cells.filter((c) => c.who < 0);
+        if (free.length < 5) return;
+        const c = rng.pick(free), who = next(), p = ctx.players[who];
+        c.who = who; c.t = performance.now(); c.life = life;
+        c.tile = el('div.fj-tile' + (who === GRAY ? '.gray' : ''), { text: FACE[who], 'data-who': who, style: { '--life': life + 'ms', '--tc': p ? p.color : '#7a8090', '--td': p ? p.dark : '#2c303c' } });
+        c.el.appendChild(c.tile);
+        if (p && p.cpu && rng() < 0.8) {
+          const mark = c.t;
+          ctx.after(life * (0.3 + rng() * 0.6), () => { if (c.who === who && c.t === mark) hit(c, who); });
+        }
       }
 
-      let spawnAcc = 0;
+      let acc = 0.6;
       ctx.loop((dt) => {
-        const t = (performance.now() - startT) / 1000;
-        const progress = Math.min(1, t / SECONDS);
-        const life = 1.4 - progress * 0.75; // Sekunden sichtbar
-        const rate = 1.6 + progress * 3.2; // Felder pro Sekunde
-        const now = performance.now();
-        spawnAcc += dt * rate;
-        const spawns = Math.floor(spawnAcc);
-        spawnAcc -= spawns;
-        // gemeinsame Zufallsentscheidung, damit alle das gleiche Verhältnis bekommen
-        const plans = [];
-        for (let k = 0; k < spawns; k++) plans.push({ mine: ctx.rng() < 0.55, pick: ctx.rng(), slot: ctx.rng() });
-        zones.forEach((st) => {
-          st.cells.forEach((c) => {
-            if (c.color && now > c.until) { c.color = null; c.el.style.background = ''; }
-          });
-          plans.forEach((p) => {
-            const free = st.cells.filter((c) => !c.color);
-            if (!free.length) return;
-            const c = free[Math.floor(p.slot * free.length)];
-            c.color = p.mine ? st.myColor : st.decoys[Math.floor(p.pick * st.decoys.length)];
-            c.until = now + life * 1000;
-            c.el.style.background = c.color;
-            c.el.classList.remove('pop'); void c.el.offsetWidth; c.el.classList.add('pop');
-          });
-        });
+        const q = Math.min(1, (performance.now() - start) / 1000 / SECONDS);
+        acc += dt * (0.9 + n * 0.55) * (1 + q * 1.1);
+        while (acc >= 1) { acc -= 1; spawn(2300 - q * 1000); }
+        cells.forEach((c) => { if (c.who >= 0 && age(c) >= 1) clear(c); });
       });
 
-      ctx.players.forEach((p, i) => { ctx.setScore(i, 0); ctx.setStatus(i, 'Deine Farbe: ' + p.name); });
-      ctx.timerBar(SECONDS, () => ctx.finish({ scores: scores.slice(), unit: 'Pkt.' }));
-      return { destroy() { zones.forEach((z) => z.ro.disconnect()); } };
+      ctx.players.forEach((p, i) => { ctx.setScore(i, 0); ctx.setStatus(i, 'Jage ' + p.name + ' ' + FACE[i]); });
+      ctx.timerBar(SECONDS, () => ctx.finish({ scores: scores.slice(), unit: 'Punkte' }));
+      return { destroy() { ro.disconnect(); } };
     },
   });
 })();

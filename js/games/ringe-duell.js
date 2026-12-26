@@ -47,9 +47,14 @@
     return mine[Math.floor(rand() * mine.length)];
   }
 
+  /** Plastischer Ring: Schatten, Rand, Farbe und Lichtkante. */
+  function torus(color, size, win) {
+    const r = RADII[size], c = (rr, w, col, more) => '<circle cx="50" cy="50" r="' + rr + '" stroke="' + col + '" stroke-width="' + w + '"' + (more || '') + '/>';
+    return '<g class="rd-ring' + (win ? ' win' : '') + '"><circle cx="51" cy="53" r="' + r + '" stroke="#000" stroke-opacity=".5" stroke-width="11"/>' + c(r, 11, Art.darker(color, 0.55)) + c(r, 8.6, color) +
+      c(r, 4.4, Art.lighter(color, 0.38)) + c(r + 1.2, 1.5, '#fff', ' stroke-opacity=".85" stroke-dasharray="' + (r * 1.5).toFixed(1) + ' ' + (r * 6).toFixed(1) + '" stroke-linecap="round" transform="rotate(195 50 50)"') + '</g>';
+  }
   function ringSvg(color, sizes) {
-    return '<svg viewBox="0 0 100 100">' + sizes.map((s) =>
-      '<circle cx="50" cy="50" r="' + RADII[s] + '" fill="none" stroke="' + color + '" stroke-width="8"/>').join('') + '</svg>';
+    return '<svg viewBox="0 0 100 100">' + sizes.map((s) => torus(color, s)).join('') + '</svg>';
   }
 
   Table.register({
@@ -78,7 +83,7 @@
       const cells = Array.from({ length: 9 }, () => [-1, -1, -1]);
       const stocks = ctx.players.map(() => [3, 3, 3]);
       const selected = ctx.players.map(() => 2);
-      let turn = ctx.rng.int(n);
+      let turn = ctx.starter();
       let busy = false;
 
       const board = el('div.rd-board');
@@ -117,7 +122,7 @@
           const o = cells[i][s];
           if (o < 0) continue;
           const isWin = win && win.some(([wi, ws]) => wi === i && ws === s);
-          parts.push('<circle class="' + (isWin ? 'win' : '') + '" cx="50" cy="50" r="' + RADII[s] + '" fill="none" stroke="' + ctx.players[o].color + '" stroke-width="9"/>');
+          parts.push(torus(ctx.players[o].color, s, isWin));
         }
         cellEls[i].innerHTML = '<svg viewBox="0 0 100 100">' + parts.join('') + '</svg>';
       }
@@ -139,9 +144,11 @@
         ctx.sound('drop');
         const win = findWin(cells, turn);
         renderCell(i, null);
+        ctx.fx.bump(cellEls[i]);
         renderPickers();
         if (win) {
-          win.forEach(([wi]) => renderCell(wi, win));
+          const who = turn;
+          win.forEach(([wi], k) => { renderCell(wi, win); setTimeout(() => ctx.fx.burst(cellEls[wi], { n: 18, kind: 'star', colors: [ctx.players[who].color, '#ffffff', '#ffd21c'], speed: 300, size: 8, ring: 60 }), 150 + k * 110); });
           ctx.setActive(null);
           ctx.finish({ winners: [turn] });
           return;

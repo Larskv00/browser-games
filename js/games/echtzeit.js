@@ -53,6 +53,26 @@
       }));
       if (snakes.every((s) => s.cpu)) snakes.forEach((s) => { s.L.el.disabled = s.R.el.disabled = true; });
 
+      /** Glied der Schlangenkette, abwechselnd flach und hochkant. */
+      const linkSprite = (color, flat) => Paint.sprite('glied' + color + flat, 1.5, (q) => {
+        q.fillStyle = 'rgba(0,0,0,.6)'; q.beginPath(); q.ellipse(0, 0.1, 1.12, flat ? 1.08 : 0.72, 0, 0, Math.PI * 2); q.fill();
+        q.fillStyle = Paint.lin(q, 0, -1, 0, 1, [Art.lighter(color, 0.65), color, Art.darker(color, 0.5)]); q.beginPath(); q.ellipse(0, 0, 1, flat ? 0.96 : 0.6, 0, 0, Math.PI * 2); q.fill();
+        q.fillStyle = flat ? Art.darker(color, 0.62) : Art.lighter(color, 0.35); q.beginPath(); q.ellipse(0, 0, 0.42, flat ? 0.36 : 0.16, 0, 0, Math.PI * 2); q.fill();
+      }, 64);
+      const headSprite = (color) => Paint.sprite('kopf' + color, 1.8, (q) => {
+        q.fillStyle = Paint.rad(q, 0, 0, 0.6, 0, 0, 1.8, [[0, Paint.alpha(color, 0.8)], [1, Paint.alpha(color, 0)]]); Paint.circle(q, 0, 0, 1.8); q.fill();
+        q.strokeStyle = '#fff'; q.lineWidth = 0.12; q.fillStyle = Paint.lin(q, 0, -0.8, 0, 0.8, [Art.lighter(color, 0.5), color, Art.darker(color, 0.4)]);
+        q.beginPath(); q.moveTo(-0.9, -0.55); q.quadraticCurveTo(0, -1.05, 0.75, -0.6); q.quadraticCurveTo(1.35, 0, 0.75, 0.6); q.quadraticCurveTo(0, 1.05, -0.9, 0.55); q.closePath(); q.fill(); q.stroke();
+        [-0.42, 0.42].forEach((y) => { q.fillStyle = '#fff'; Paint.circle(q, 0.42, y, 0.3); q.fill(); q.fillStyle = '#101018'; Paint.circle(q, 0.53, y, 0.15); q.fill(); });
+      });
+      const bg = Paint.layer(ar, (g) => {
+        g.fillStyle = 'rgba(8,8,16,.86)'; g.fillRect(0, 0, SW, SH);
+        g.strokeStyle = 'rgba(255,150,50,.1)'; g.lineWidth = 0.2;
+        for (let x = 5; x < SW; x += 5) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, SH); g.stroke(); }
+        for (let y = 5; y < SH; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(SW, y); g.stroke(); }
+        Paint.neon(g, '#ff8a1c', 1, (q) => q.rect(0.6, 0.6, SW - 1.2, SH - 1.2));
+      });
+
       function stamp(x, y, owner, r) {
         const c0 = Math.floor((x - r) / CELL), c1 = Math.floor((x + r) / CELL);
         const r0 = Math.floor((y - r) / CELL), r1 = Math.floor((y + r) / CELL);
@@ -125,6 +145,8 @@
       function kill(s) {
         s.alive = false;
         ctx.sound('boom');
+        ar.spark(s.x, s.y, { n: 46, colors: [s.color, '#ffffff', '#ffe14a'], speed: 460, size: 8, life: 0.8, glow: 80, ring: 90 });
+        ctx.fx.shake(ar.cv || ctx.center);
         snakes.forEach((o) => { if (o.alive) { score[o.pi]++; ctx.setScore(o.pi, score[o.pi]); } });
         ctx.setStatus(s.pi, 'Ausgeschieden');
         const alive = snakes.filter((o) => o.alive);
@@ -152,8 +174,10 @@
         }
         if (blocked(hx, hy, s.pi)) { s.x = nx; s.y = ny; kill(s); return; }
         if (draws) {
-          tg.strokeStyle = s.color; tg.lineWidth = 1.8;
+          tg.strokeStyle = Art.darker(s.color, 0.35); tg.lineWidth = 1.3;
           tg.beginPath(); tg.moveTo(s.x, s.y); tg.lineTo(nx, ny); tg.stroke();
+          s.link = (s.link || 0) + Math.hypot(nx - s.x, ny - s.y);
+          if (s.link > 1.35) { s.link = 0; s.flat = !s.flat; Paint.stamp(tg, linkSprite(s.color, s.flat), s.x, s.y, 1.5, s.a); }
           const steps = Math.max(1, Math.ceil(Math.hypot(nx - s.x, ny - s.y) / 0.3));
           for (let i = 1; i <= steps; i++) stamp(s.x + (nx - s.x) * i / steps, s.y + (ny - s.y) * i / steps, s.pi, 0.9);
         }
@@ -163,6 +187,8 @@
           if (Math.hypot(p.x - s.x, p.y - s.y) < 4) {
             powers.splice(i, 1);
             ctx.sound('good');
+            ar.spark(p.x, p.y, { n: 18, kind: 'star', colors: ['#ffe14a', '#fff', s.color], speed: 260, size: 7, ring: 50 });
+            ar.pop(p.x, p.y, p.text, { rot: ctx.seatRot(s.pi), size: 24, color: '#ffe14a' });
             if (p.k === 'fast') s.fx.fast = 4;
             if (p.k === 'ghost') s.fx.ghost = 3.5;
             if (p.k === 'slow') snakes.forEach((o) => { if (o !== s) o.fx.slow = 4; });
@@ -175,25 +201,22 @@
       function draw() {
         const g = ar.g;
         ar.begin();
-        g.fillStyle = '#0b1226'; g.fillRect(0, 0, SW, SH);
-        g.strokeStyle = '#ffffff12'; g.lineWidth = 0.15;
-        for (let x = 10; x < SW; x += 10) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, SH); g.stroke(); }
-        for (let y = 10; y < SH; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(SW, y); g.stroke(); }
+        bg();
         g.drawImage(trail, 0, 0, SW, SH);
-        g.strokeStyle = '#ffc83d'; g.lineWidth = 0.8; g.strokeRect(0.4, 0.4, SW - 0.8, SH - 0.8);
-        g.font = '5px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        const beat = 1 + Math.sin(performance.now() / 180) * 0.05;
         powers.forEach((p) => {
-          g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(p.x, p.y, 3.6, 0, Math.PI * 2); g.fill();
-          g.fillText(p.icon, p.x, p.y + 0.3);
+          g.fillStyle = 'rgba(20,14,40,.9)'; Paint.circle(g, p.x, p.y, 3.9 * beat); g.fill();
+          g.strokeStyle = '#ffd21c'; g.lineWidth = 0.5; g.stroke(); g.strokeStyle = 'rgba(255,210,28,.3)'; g.lineWidth = 1.6; g.stroke();
+          Paint.sym(g, p.icon, p.x, p.y, 5.2 * beat);
         });
         snakes.forEach((s) => {
           g.globalAlpha = s.alive ? (s.fx.ghost > 0 ? 0.45 : 1) : 0.4;
-          g.fillStyle = '#fff'; g.beginPath(); g.arc(s.x, s.y, 1.4, 0, Math.PI * 2); g.fill();
-          g.fillStyle = s.color; g.beginPath(); g.arc(s.x, s.y, 1, 0, Math.PI * 2); g.fill();
           if (phase === 'wait') {
-            g.strokeStyle = s.color; g.lineWidth = 0.6;
-            g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x + Math.cos(s.a) * 7, s.y + Math.sin(s.a) * 7); g.stroke();
+            g.fillStyle = s.color; g.strokeStyle = '#fff'; g.lineWidth = 0.3;
+            g.save(); g.translate(s.x, s.y); g.rotate(s.a); g.beginPath(); g.moveTo(3, -0.5); g.lineTo(6.4, -0.5); g.lineTo(6.4, -1.6); g.lineTo(9, 0); g.lineTo(6.4, 1.6); g.lineTo(6.4, 0.5); g.lineTo(3, 0.5); g.closePath(); g.fill(); g.stroke(); g.restore();
           }
+          Paint.stamp(g, headSprite(s.color), s.x, s.y, 3, s.a);
+          if (!s.alive) Paint.sym(g, 'knall', s.x, s.y, 6);
           g.globalAlpha = 1;
         });
       }
@@ -230,7 +253,7 @@
   });
 
   /* ================================================================ Reaktor */
-  const RCOL = [['Rot', '#ff4f6d'], ['Blau', '#3da5ff'], ['Grün', '#35d07f'], ['Gelb', '#ffc83d']];
+  const RCOL = [['Rot', '#ff3a48'], ['Blau', '#2f9aff'], ['Grün', '#2fd45a'], ['Gelb', '#ffd21c']];
   const ATOMS = ['🔩', '⚙️', '🔋', '💡', '🧪', '🔧', '🧲', '📡', '🛰️', '🔭'];
   const RULES = [
     {
@@ -269,7 +292,7 @@
         const s = [];
         for (let i = 0; i < 9; i++) s.push(ATOMS[Math.floor(r() * ATOMS.length)]);
         if (hit) s[Math.floor(r() * 9)] = '☢️';
-        return el('div.rx-grid', ...s.map((t) => el('span', { text: t })));
+        return el('div.rx-grid', ...s.map((t) => el('span', { rich: t })));
       },
     },
     {
@@ -328,6 +351,8 @@
           ctx.sound('good');
           stage.classList.add('won');
           stage.style.setProperty('--pc', ctx.players[pi].color);
+          ctx.fx.burst(stage, { n: 30, kind: 'star', colors: [ctx.players[pi].color, '#ffe14a', '#fff'], speed: 420, size: 9, ring: 90 });
+          ctx.fx.pop(btns[pi], '+1', { size: 38, color: '#b8ff9a' });
           ctx.setStatus(pi, 'Erster! +1');
           btns[pi].classList.add('ok');
           ctx.after(500, () => btns[pi].classList.remove('ok'));
@@ -336,6 +361,7 @@
           return;
         } else {
           score[pi]--;
+          ctx.fx.shake(ctx.bars[pi].inner); ctx.fx.pop(btns[pi], '−1', { size: 38, color: '#ff9a9a' });
           lock[pi] = performance.now() + 1500;
           ctx.sound('bad');
           ctx.setStatus(pi, 'Falsch! −1');
@@ -353,7 +379,7 @@
         rule = order[ruleNo % order.length];
         ruleNo++;
         item = 0; matches = 0;
-        ruleEls.forEach((e) => { if (e) e.textContent = rule.text; });
+        ruleEls.forEach((e) => { if (e) e.innerHTML = '<span>' + Sym.rich(rule.text) + '</span>'; });
         stage.innerHTML = '';
         stage.appendChild(el('div.rx-new', { text: 'Neue Regel!' }));
         hit = false; claimed = true;
@@ -405,7 +431,7 @@
 
   /* ================================================================ Doppelblick */
   const SYMS = ['🍎', '🍌', '🍇', '🍓', '🍒', '🍍', '🥕', '🌽', '🍄', '🌵', '🌲', '🌻', '🌙', '⭐', '🌞', '⚡', '🔥', '💧', '❄️', '🌈',
-    '🎈', '🎁', '🎵', '🔔', '🔑', '🔒', '💡', '📌', '✂️', '⚓', '🚀', '🚗', '🚲', '⛵', '✈️', '🏠', '⏰', '🎲', '🧩', '🎯',
+    '🎈', '🎁', '🎵', '🔔', '🔑', '🔒', '💡', '📌', '✂️', '⚓', '🚀', '🚗', '🚲', '⛵', '✈️', '🏠', '🧲', '🎲', '🧩', '🎯',
     '🏆', '👑', '💎', '🐶', '🐱', '🐭', '🐰', '🦊', '🐻', '🐼', '🐸', '🐵', '🐔', '🐧', '🐢', '🐙', '🦋'];
 
   /** 57 Karten mit je 8 Symbolen, je zwei Karten teilen genau ein Symbol (endliche projektive Ebene, Ordnung 7). */
@@ -442,9 +468,9 @@
     rules: [
       'Links siehst du die Karte der Mitte, rechts deine eigene Karte.',
       'Beide Karten haben genau ein gleiches Symbol. Tippe es an!',
-      'Wer es zuerst findet, holt sich die Mittelkarte. Sie wird seine neue Karte.',
-      'Ein falsches Symbol sperrt dich für 1,5 Sekunden.',
-      'Sind alle Karten verteilt, gewinnt, wer die meisten gesammelt hat.',
+      'Wer es zuerst findet, holt sich die Mittelkarte. Sie wird seine neue Karte. Das bringt bis zu 150 Punkte, je schneller desto mehr.',
+      'Ein falsches Symbol kostet 25 Punkte und sperrt dich für 1,5 Sekunden.',
+      'Die letzten 6 Karten zählen doppelt. Sind alle verteilt, gewinnt die höchste Punktzahl.',
     ],
 
     start(ctx) {
@@ -455,8 +481,9 @@
       const deck = all.slice(0, total + n);
       const mine = ctx.players.map(() => deck.pop());
       let center = deck.pop();
-      const got = ctx.players.map(() => 0);
+      const got = ctx.players.map(() => 0), pts = ctx.players.map(() => 0);
       const lock = ctx.players.map(() => 0);
+      let shownT = performance.now();
       let done = false, startT = performance.now(), cpuTimers = [];
 
       function layoutCard(card, seed) {
@@ -467,7 +494,7 @@
           const a = (k / 7) * Math.PI * 2 + rr() * 0.3;
           pos.push([50 + Math.cos(a) * 31, 50 + Math.sin(a) * 31]);
         }
-        return order.map((s, i) => ({ s, x: pos[i][0], y: pos[i][1], size: 14 + rr() * 8 + (i === 0 ? 3 : 0), rot: Math.floor(rr() * 360) }));
+        return order.map((s, i) => ({ s, x: pos[i][0], y: pos[i][1], size: 17 + rr() * 8 + (i === 0 ? 3 : 0), rot: Math.floor(rr() * 360) }));
       }
 
       const ui = ctx.zones.map((z, pi) => {
@@ -481,7 +508,7 @@
       function fill(wrap, card, seed, pi) {
         wrap.innerHTML = '';
         layoutCard(card, seed).forEach((it) => {
-          const sp = el('button.db-sym', { text: SYMS[it.s], style: { left: it.x + '%', top: it.y + '%', fontSize: it.size + 'cqw', transform: 'translate(-50%,-50%) rotate(' + it.rot + 'deg)' } });
+          const sp = el('button.db-sym', { rich: SYMS[it.s], style: { left: it.x + '%', top: it.y + '%', fontSize: it.size + 'cqw', transform: 'translate(-50%,-50%) rotate(' + it.rot + 'deg)' } });
           if (!ctx.players[pi].cpu) ctx.tap(sp, () => pick(pi, it.s, sp));
           wrap.appendChild(sp);
         });
@@ -493,12 +520,14 @@
         ui.forEach((u, pi) => {
           fill(u.cWrap, center, ctx.seed + deck.length * 13, pi);
           fill(u.mWrap, mine[pi], ctx.seed + pi * 7 + got[pi] * 101, pi);
-          ctx.setScore(pi, got[pi]);
-          ctx.setStatus(pi, deck.length + 1 + ' Karten übrig');
+          ctx.setScore(pi, pts[pi]);
+          ctx.setStatus(pi, left());
         });
+        shownT = performance.now();
         scheduleCpu();
       }
 
+      const left = () => deck.length + 1 + (deck.length ? ' Karten übrig' : ' Karte übrig') + (deck.length < 6 ? ' · zählt doppelt' : '');
       function scheduleCpu() {
         cpuTimers.forEach(clearTimeout);
         cpuTimers = [];
@@ -513,14 +542,17 @@
         if (s === common(center, mine[pi])) {
           ctx.sound('good');
           got[pi]++;
+          const p = Math.round((50 + 100 * Math.exp(-(performance.now() - shownT) / 7000)) * (deck.length < 6 ? 2 : 1));
+          pts[pi] += p;
+          ctx.fx.pop(ui[pi].cWrap, '+' + p, { color: '#ffe14a', size: 40 });
+          ctx.fx.burst(ui[pi].mWrap, { n: 16, kind: 'star', colors: ['#ffe14a', '#fff', ctx.players[pi].color], size: 8, speed: 340 });
           mine[pi] = center;
           ui[pi].box.classList.remove('hit'); void ui[pi].box.offsetWidth; ui[pi].box.classList.add('hit');
           if (!deck.length) {
             done = true;
-            ctx.setScore(pi, got[pi]);
-            const best = Math.max(...got);
+            ctx.setScore(pi, pts[pi]);
             const secs = Math.round((performance.now() - startT) / 1000);
-            ctx.finish({ scores: got, winners: got.map((v, i) => v === best ? i : -1).filter((i) => i >= 0), unit: 'Karten', note: n === 1 ? 'Zeit: ' + secs + ' Sekunden' : '' });
+            ctx.finish({ scores: pts.slice(), unit: 'Punkte', note: n === 1 ? 'Zeit: ' + secs + ' Sekunden' : 'Karten: ' + ctx.players.map((q, i) => q.name + ' ' + got[i]).join(', ') });
             return;
           }
           center = deck.pop();
@@ -528,10 +560,11 @@
         } else {
           ctx.sound('bad');
           lock[pi] = performance.now() + 1500;
+          pts[pi] = Math.max(0, pts[pi] - 25); ctx.setScore(pi, pts[pi]);
           if (sp) { sp.classList.add('wrong'); }
           ui[pi].box.classList.add('locked');
           ctx.setStatus(pi, 'Falsch! Kurz gesperrt');
-          ctx.after(1500, () => { ui[pi].box.classList.remove('locked'); ctx.setStatus(pi, deck.length + 1 + ' Karten übrig'); });
+          ctx.after(1500, () => { ui[pi].box.classList.remove('locked'); ctx.setStatus(pi, left()); });
         }
       }
 

@@ -180,17 +180,17 @@
 
     start(ctx) {
       let st = initial();
-      let turn = ctx.rng() < 0.5 ? 0 : 1;
+      let turn = ctx.starter();
       let phase = 'start'; // start | offer | move | confirm | wait
       let dice = [], rest = [], used = [], snapshot = null, sel = null, firsts = [];
       let cube = 1, cubeOwner = -1, busy = false;
       const lastMoved = new Set();
 
       const svg = Brett.svg('-0.4 -0.4 ' + (W + 0.8) + ' ' + (H + 0.8), 'bg-board');
-      svg.appendChild(s('rect', { x: 0, y: 0, width: 28, height: H, rx: 0.6, class: 'bg-frame' }));
-      svg.appendChild(s('rect', { x: 1, y: 1, width: 12, height: H - 2, class: 'bg-felt' }));
-      svg.appendChild(s('rect', { x: 15, y: 1, width: 12, height: H - 2, class: 'bg-felt' }));
-      svg.appendChild(s('rect', { x: 28.2, y: 0, width: 3.2, height: H, rx: 0.6, class: 'bg-frame' }));
+      svg.appendChild(s('rect', { x: 0, y: 0, width: 28, height: H, rx: 0.6, class: 'bg-frame', fill: Kit.tex(svg, 'graindark', 14) }));
+      svg.appendChild(s('rect', { x: 1, y: 1, width: 12, height: H - 2, class: 'bg-felt', fill: Kit.tex(svg, 'grain', 12, 'rgba(255,190,110,.34)') }));
+      svg.appendChild(s('rect', { x: 15, y: 1, width: 12, height: H - 2, class: 'bg-felt', fill: Kit.tex(svg, 'grain', 12, 'rgba(255,190,110,.34)') }));
+      svg.appendChild(s('rect', { x: 28.2, y: 0, width: 3.2, height: H, rx: 0.6, class: 'bg-frame', fill: Kit.tex(svg, 'graindark', 14) }));
       const tray = s('rect', { x: 28.5, y: 0.4, width: 2.6, height: H - 0.8, rx: 0.4, class: 'bg-tray', 'data-off': 1 });
       svg.appendChild(tray);
       const pointG = [];
@@ -201,12 +201,13 @@
         const base = top ? 1 : H - 1;
         const g = s('g', { class: 'bg-point', 'data-a': a });
         g.appendChild(s('rect', { x: x - 1, y: top ? 1 : H / 2, width: 2, height: H / 2 - 1, class: 'bg-hit' }));
-        g.appendChild(s('polygon', { points: (x - 0.95) + ',' + base + ' ' + (x + 0.95) + ',' + base + ' ' + x + ',' + tip, class: 'bg-tri ' + ((col + (top ? 0 : 1)) % 2 ? 'light' : 'dark') }));
+        g.appendChild(s('polygon', { points: (x - 0.95) + ',' + base + ' ' + (x + 0.95) + ',' + base + ' ' + x + ',' + tip, class: 'bg-tri', fill: (col + (top ? 0 : 1)) % 2 ? Kit.lin(svg, ['#fffaf0', '#e2d3b4']) : Kit.lin(svg, ['#5a2f16', '#34180a']) }));
         g.appendChild(s('text', { x, y: top ? 0.72 : H - 0.22, class: 'bg-num', text: String(a) }));
         svg.appendChild(g);
         pointG[a] = g;
       }
-      const barG = s('g', { class: 'bg-bar' }, s('rect', { x: 13, y: 0, width: 2, height: H, class: 'bg-barwood' }));
+      const barG = s('g', { class: 'bg-bar' }, s('rect', { x: 13, y: 0, width: 2, height: H, class: 'bg-barwood', fill: Kit.tex(svg, 'graindark', 14, 'rgba(255,170,80,.12)') }),
+        ...[5.2, 8.1, H - 8.1, H - 5.2].map((y) => s('path', { d: 'M14 ' + (y - 0.9) + 'l0.62 0.9l-0.62 0.9l-0.62 -0.9Z', class: 'bg-inlay' })));
       svg.appendChild(barG);
       const layer = s('g', { class: 'bg-layer' });
       svg.appendChild(layer);
@@ -282,9 +283,25 @@
         if (!opts.length) { ctx.sound('bad'); return; }
         play(opts[0]);
       }
+      /** Lage des obersten Steins von p auf Punkt q (eigene Sicht), 25 = Bar, 0 = Ablage. */
+      function topPos(state, p, q) {
+        if (q === 25) { const k = Math.max(0, state.bar[p] - 1); return [BARX, p === 0 ? 8.5 - k * 1.2 : H - 8.5 + k * 1.2]; }
+        if (q === 0) { const k = Math.max(0, state.off[p] - 1); return [29.8, p === 0 ? H - 1 - k * 0.68 : 1 + k * 0.68]; }
+        const a = own(p, q), n = Math.max(1, Math.abs(state.pts[a])), { col, top } = place(a), step = n > 5 ? 8.6 / (n - 1) : 1.86;
+        return [COLX(col), top ? 1.95 + (n - 1) * step : H - 1.95 - (n - 1) * step];
+      }
+      let glide = []; // laufende Bewegungen, damit ein erneutes Zeichnen sie nicht abbricht
       function play(m) {
         const mm = { from: m.from, to: m.to, die: m.die };
+        const before = st, who = turn;
         st = applyStep(st, turn, mm);
+        const now = performance.now();
+        glide = [{ key: who + ':' + m.to, a: topPos(before, who, m.from), b: topPos(st, who, m.to), t: now, d: 300 }];
+        if (mm.hit) {
+          const hitAt = topPos(before, 1 - who, 25 - m.to);
+          glide.push({ key: (1 - who) + ':25', a: hitAt, b: topPos(st, 1 - who, 25), t: now + 180, d: 420 });
+          ctx.after(200, () => ctx.fx.burst(pointG[own(who, m.to)], { n: 20, kind: 'shard', colors: [ctx.players[1 - who].color, '#ffffff'], speed: 300, size: 7 }));
+        }
         const i = rest.indexOf(m.die);
         rest.splice(i, 1);
         lastMoved.add(m.to);
@@ -373,10 +390,11 @@
       function checker(x, y, p, extra) {
         const c = ctx.players[p].color;
         return s('g', { class: 'bg-ch' + (extra || ''), transform: 'translate(' + x + ' ' + y + ')' },
-          s('circle', { r: 0.92, style: { fill: c } }), s('circle', { r: 0.55, class: 'bg-ch-in' }));
+          Kit.checker(svg, 0.92, c, 'bg-ch-body'));
       }
       function render(fresh) {
         layer.replaceChildren();
+        const tops = {};
         const mineHuman = !ctx.players[turn].cpu && phase === 'move';
         const srcSet = new Set(mineHuman ? firsts.map((m) => m.from) : []);
         const tgtSet = new Set(sel != null && (mineHuman || ctx.players[turn].cpu) ? firsts.filter((m) => m.from === sel).map((m) => m.to) : []);
@@ -394,14 +412,15 @@
           for (let k = 0; k < n; k++) {
             const y = top ? 1.95 + k * step : H - 1.95 - k * step;
             const isTop = k === n - 1;
-            layer.appendChild(checker(x, y, p, isTop && lastMoved.has(own(p, a)) && p === turn ? ' moved' : ''));
+            const node = layer.appendChild(checker(x, y, p, isTop && lastMoved.has(own(p, a)) && p === turn ? ' moved' : ''));
+            if (isTop) tops[p + ':' + own(p, a)] = node;
           }
         }
         // Bar
         for (let p = 0; p < 2; p++) {
           for (let k = 0; k < st.bar[p]; k++) {
             const y = p === 0 ? 8.5 - k * 1.2 : H - 8.5 + k * 1.2;
-            layer.appendChild(checker(BARX, y, p));
+            tops[p + ':25'] = layer.appendChild(checker(BARX, y, p));
           }
         }
         const barHit = s('rect', { x: 13, y: 0, width: 2, height: H, class: 'bg-barhit' + (srcSet.has(25) ? ' src' : '') + (sel === 25 && phase === 'move' ? ' sel' : '') });
@@ -410,14 +429,24 @@
         for (let p = 0; p < 2; p++) {
           for (let k = 0; k < st.off[p]; k++) {
             const y = p === 0 ? H - 1 - k * 0.68 : 1 + k * 0.68;
-            layer.appendChild(s('rect', { x: 28.85, y: y - 0.28, width: 1.9, height: 0.56, rx: 0.18, style: { fill: ctx.players[p].color }, class: 'bg-offch' }));
+            layer.appendChild(s('rect', { x: 28.85, y: y - 0.28, width: 1.9, height: 0.56, rx: 0.18, fill: Kit.lin(svg, [Art.lighter(ctx.players[p].color, 0.4), ctx.players[p].color, Art.darker(ctx.players[p].color, 0.4)]), class: 'bg-offch' }));
           }
         }
         tray.classList.toggle('tgt', tgtSet.has(0));
+        const nowT = performance.now();
+        if (!Fx.calm()) glide.filter((g) => nowT < g.t + g.d).forEach((g) => {
+          const [x0, y0] = g.a, [x1, y1] = g.b, at = (x, y, k) => 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
+          let node = tops[g.key];
+          if (!node && g.key.endsWith(':0')) { node = checker(x1, y1, +g.key[0]); layer.appendChild(node); node.animate([{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: g.d, fill: 'forwards' }); }
+          if (!node) return;
+          layer.appendChild(node);
+          const an = node.animate([{ transform: at(x0, y0, 1) }, { transform: at((x0 + x1) / 2, (y0 + y1) / 2, 1.22), offset: 0.5 }, { transform: at(x1, y1, 1) }], { duration: g.d, easing: 'ease-in-out', delay: Math.max(0, g.t - nowT), fill: 'backwards' });
+          if (nowT > g.t) an.currentTime = nowT - g.t;
+        });
         // Verdopplungswürfel
         const cy = cubeOwner === 0 ? H - 3 : cubeOwner === 1 ? 3 : H / 2;
         layer.appendChild(s('g', { class: 'bg-cube', transform: 'translate(' + BARX + ' ' + cy + ')' },
-          s('rect', { x: -0.85, y: -0.85, width: 1.7, height: 1.7, rx: 0.3 }),
+          s('rect', { x: -0.85, y: -0.85, width: 1.7, height: 1.7, rx: 0.3, fill: Kit.lin(svg, ['#ffffff', '#f3ead6', '#c8b896']) }),
           s('text', { y: 0.4, text: String(cube === 1 ? 64 : cube) })));
         // Würfel auf dem Brett (für alle sichtbar)
         if (dice.length) {
@@ -430,8 +459,7 @@
             if (k >= 0) remaining.splice(k, 1);
             const off = (i - (show.length - 1) / 2) * 2.1;
             layer.appendChild(s('g', { class: 'bg-die' + (usedD ? ' used' : '') + (fresh ? ' roll' : ''), transform: 'translate(' + (cx + off) + ' ' + H / 2 + ')' },
-              s('rect', { x: -0.9, y: -0.9, width: 1.8, height: 1.8, rx: 0.35, style: { fill: ctx.players[turn].color } }),
-              ...(Dice.PIPS[d].map((pp) => s('circle', { cx: ((pp % 3) - 1) * 0.5, cy: (Math.floor(pp / 3) - 1) * 0.5, r: 0.17, class: 'bg-pip' })))));
+              Kit.die(svg, d, 1.8, ctx.players[turn].color)));
           });
         }
         ctx.setActive(phase === 'offer' ? 1 - turn : phase === 'over' ? null : turn);

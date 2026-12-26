@@ -36,12 +36,19 @@
       board.style.setProperty('--cs', cs + 'px');
       if (R !== rows || C !== cols) {
         rows = R; cols = C;
+        if (o.bare) return cs;
         bg.replaceChildren();
         for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
           bg.appendChild(el('div.gcell', { 'data-r': r, 'data-c': c, style: { left: (c / C) * 100 + '%', top: (r / R) * 100 + '%', width: 100 / C + '%', height: 100 / R + '%' } }));
         }
       }
       return cs;
+    }
+
+    /** Abgeräumte Steine zersplittern in ihrer Farbe (nur mit opts.fx = ctx.fx). */
+    function sparks(n) {
+      const m = /gem k(\d)/.exec(n._key), c = m ? GEM_COLORS[+m[1]] : (/--g:([^";]+)/.exec(n._key) || [])[1] || '#fff';
+      o.fx.burst(n, { n: 7, kind: 'shard', colors: [c, '#ffffff', c], size: Math.max(3, cs * 0.1), speed: cs * 5, gravity: [0, cs * 9], life: 0.5 });
     }
 
     /** items: [{ id, r, c, w?, h?, html?, text?, cls?, style? }] */
@@ -52,7 +59,7 @@
         let n = nodes.get(it.id);
         const fresh = !n;
         if (fresh) {
-          n = el('div.gtile');
+          n = el('div.gtile', { 'data-tid': it.id });
           nodes.set(it.id, n);
           board.appendChild(n);
           if (it.from) { n.style.left = it.from.c * cs + 'px'; n.style.top = it.from.r * cs + 'px'; }
@@ -74,13 +81,26 @@
       for (const [id, n] of nodes) {
         if (seen.has(id)) continue;
         nodes.delete(id);
+        if (o.fx && n._key) sparks(n);
         n.classList.add('leave');
         n.removeAttribute('data-r');
         setTimeout(() => n.remove(), 260);
       }
     }
 
-    return { board, layout, sync, get cs() { return cs; } };
+    /** Verschmelzen: diese Steine gleiten nach (r, c) und verschwinden dort. Vor sync aufrufen. */
+    function merge(ids, r, c) {
+      ids.forEach((id) => {
+        const n = nodes.get(id);
+        if (!n) return;
+        nodes.delete(id);
+        n.classList.add('merge'); n.removeAttribute('data-r');
+        n.style.left = c * cs + 'px'; n.style.top = r * cs + 'px';
+        setTimeout(() => n.remove(), 170);
+      });
+    }
+
+    return { board, bg, layout, sync, merge, get cs() { return cs; } };
   }
 
   /**
@@ -144,6 +164,14 @@
         if (k && !st.finished) { e.preventDefault(); fn(k); }
       });
     }
+  }
+
+  /** Platz über dem Feld für die Anzeige: keiner, wenn sie neben ein Feld der Breite bw passt. */
+  function headroom(st, H, share, bw) {
+    const root = st.zone.root, r = parseFloat(root.style.getPropertyValue('--hudr')) || 0;
+    const beside = root.classList.contains('hud-side') && r && (st.body.clientWidth - bw) / 2 + r > 180;
+    st.body.classList.toggle('hud-beside', !!beside);
+    return beside ? 0 : H * share;
   }
 
   const N4 = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -213,5 +241,5 @@
   let uid = 1;
   const id = () => uid++;
 
-  window.Grid = { view, input, swipe, gemHtml, group, lines, gravity, inside, N4, id, GEM_COLORS };
+  window.Grid = { view, headroom, input, swipe, gemHtml, group, lines, gravity, inside, N4, id, GEM_COLORS };
 })();

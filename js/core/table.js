@@ -8,16 +8,17 @@
  *                links und rechts um 90° gedreht; auf schmalen Bildschirmen übereinander
  *  - gemalte Kulisse, Material der Anzeigen und Logo je Spiel (js/art)
  *  - Punkte, Status, Ergebnis-Anzeige, Aufräumen von Timern und Listenern
+ *  - mehrere Runden hintereinander (js/core/rounds.js), Bestenliste (js/core/best.js), Effekte (js/core/effects.js)
  */
 (function () {
   'use strict';
   const { el } = U;
 
   const COLORS = [
-    { name: 'Rot', color: '#ff4f6d', dark: '#b3203f' },
-    { name: 'Blau', color: '#3da5ff', dark: '#1b5fa8' },
-    { name: 'Grün', color: '#35d07f', dark: '#16834a' },
-    { name: 'Gelb', color: '#ffc83d', dark: '#b98400' },
+    { name: 'Rot', color: '#ec2f3f', dark: '#8f1020' },
+    { name: 'Blau', color: '#2186f0', dark: '#0d4a9c' },
+    { name: 'Grün', color: '#27b04b', dark: '#0f6a28' },
+    { name: 'Gelb', color: '#ffc21a', dark: '#b37400' },
   ];
 
   // Sitzplätze für das Brett-Layout, im Uhrzeigersinn von unten
@@ -55,6 +56,7 @@
   const games = [];
   let root = null;
   let current = null;
+  let leaveScreen = null; // räumt Menü oder Spielerwahl auf
   const setupMemory = {}; // letzte Auswahl pro Spiel
 
   function register(game) { games.push(game); }
@@ -67,41 +69,13 @@
     if (g) showSetup(g); else showMenu();
   }
 
-  /* ------------------------------------------------------------------ Menü */
+  /* ------------------------------------------------------ Menü und Spielerwahl */
 
   function showMenu() {
     stopCurrent();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     root.innerHTML = '';
-    const soundBtn = el('button.icon-btn', { title: 'Ton an/aus' });
-    const updSound = () => { soundBtn.textContent = U.isMuted() ? '🔇' : '🔊'; };
-    updSound();
-    soundBtn.addEventListener('click', () => { U.setMuted(!U.isMuted()); updSound(); U.sound('tap'); });
-
-    const fsBtn = el('button.icon-btn', { title: 'Vollbild', text: '⛶' });
-    fsBtn.addEventListener('click', toggleFullscreen);
-
-    const grid = el('div.menu-grid');
-    games.forEach((g) => {
-      const tile = el('button.tile', { 'data-game': g.id, style: { '--accent': g.accent || '#7c5cff' } },
-        el('div.tile-icon', { html: g.icon }),
-        el('div.tile-name', { text: g.name }),
-        el('div.tile-meta', { text: playerRange(g) + ' · ' + g.category }));
-      tile.addEventListener('click', () => { U.sound('tap'); showSetup(g); });
-      grid.appendChild(tile);
-    });
-
-    root.appendChild(el('div.menu',
-      el('header.menu-head',
-        el('div.logo', el('span.logo-dot'), el('span', { text: 'Spieletisch' })),
-        el('div.menu-actions', soundBtn, fsBtn)),
-      el('p.menu-sub', { text: games.length + ' Spiele · bis zu 4 Spieler an einem Bildschirm' }),
-      grid));
-  }
-
-  function playerRange(g) {
-    const txt = g.minPlayers === g.maxPlayers ? g.minPlayers + ' Spieler' : g.minPlayers + '–' + g.maxPlayers + ' Spieler';
-    return g.cpu ? txt + ' 🤖' : txt;
+    leaveScreen = Menu.menu(root, games, showSetup, toggleFullscreen);
   }
 
   function toggleFullscreen() {
@@ -114,8 +88,6 @@
     }
   }
 
-  /* ------------------------------------------------------------ Spielerwahl */
-
   function showSetup(game) {
     stopCurrent();
     history.replaceState(null, '', '#' + game.id);
@@ -123,64 +95,21 @@
     const mem = setupMemory[game.id] || {
       count: Math.max(game.minPlayers, Math.min(game.defaultPlayers || 2, game.maxPlayers)),
       cpu: [false, false, false, false],
+      rounds: Rounds.get(game.id).def,
     };
     setupMemory[game.id] = mem;
-
-    const countRow = el('div.count-row');
-    const seatRow = el('div.seat-row');
-    const startBtn = el('button.btn.primary.big', { text: 'Los geht’s', 'data-action': 'start' });
-
-    function render() {
-      countRow.innerHTML = '';
-      seatRow.innerHTML = '';
-      for (let n = game.minPlayers; n <= game.maxPlayers; n++) {
-        const b = el('button.count-btn' + (mem.count === n ? '.on' : ''), { text: String(n), 'data-count': n });
-        b.addEventListener('click', () => { mem.count = n; U.sound('tap'); render(); });
-        countRow.appendChild(b);
-      }
-      for (let i = 0; i < mem.count; i++) {
-        const c = COLORS[i];
-        const seat = el('button.seat-chip' + (mem.cpu[i] ? '.cpu' : ''), { style: { '--pc': c.color }, 'data-seat': i },
-          el('span.seat-dot'),
-          el('span', { text: c.name }),
-          game.cpu ? el('span.seat-kind', { text: mem.cpu[i] ? '🤖 Computer' : '🙂 Mensch' }) : null);
-        if (game.cpu) seat.addEventListener('click', () => { mem.cpu[i] = !mem.cpu[i]; U.sound('tap'); render(); });
-        seatRow.appendChild(seat);
-      }
-    }
-    render();
-
-    startBtn.addEventListener('click', () => {
-      U.sound('tap');
-      const players = [];
-      for (let i = 0; i < mem.count; i++) {
-        players.push({ index: i, name: COLORS[i].name, color: COLORS[i].color, dark: COLORS[i].dark, cpu: !!(game.cpu && mem.cpu[i]) });
-      }
-      startGame(game, players);
-    });
-
-    const back = el('button.btn', { text: '← Zurück' });
-    back.addEventListener('click', () => { U.sound('tap'); showMenu(); });
-
-    root.appendChild(el('div.setup', { style: { '--accent': game.accent || '#7c5cff' } },
-      el('div.setup-card',
-        el('div.setup-icon', { html: game.icon }),
-        el('h1', { text: game.name }),
-        el('p.setup-desc', { text: game.description }),
-        el('ul.rules', game.rules.map((r) => el('li', { text: r }))),
-        el('h2', { text: 'Wie viele spielen mit?' }),
-        countRow,
-        game.cpu ? el('p.hint', { text: 'Tippe auf einen Spieler, um ihn zum Computer zu machen.' }) : null,
-        seatRow,
-        el('div.setup-actions', back, startBtn))));
+    leaveScreen = Menu.setup(root, game, mem, COLORS, () => startGame(game, COLORS.slice(0, mem.count).map((c, i) => (
+      { index: i, name: c.name, color: c.color, dark: c.dark, cpu: !!(game.cpu && mem.cpu[i]) })), null, mem.rounds), showMenu);
   }
 
   /* ------------------------------------------------------------- Spielstart */
 
-  function startGame(game, players) {
+  /** series = laufende Serie (nächste Runde) oder null für eine neue über `rounds` Runden. */
+  function startGame(game, players, series, rounds) {
     stopCurrent();
+    series = series || Rounds.create(game, players, rounds);
     root.innerHTML = '';
-    const stage = el('div.stage' + (players.length === 1 ? '.solo' : ''), { 'data-game': game.id, style: { '--accent': game.accent || '#7c5cff' } });
+    const stage = el('div.stage.lay-' + (game.layout || 'board') + (players.length === 1 ? '.solo' : ''), { 'data-game': game.id, style: { '--accent': game.accent || '#7c5cff' } });
     const sceneEl = el('canvas.scene');
     stage.appendChild(sceneEl);
     root.appendChild(stage);
@@ -196,12 +125,51 @@
 
     const cleanups = [];
     let over = false;
+    // letzter Tipp: dort sprühen bei Erfolg die Funken
+    const last = { x: 0, y: 0, t: -1e9 };
+    const seatColor = (node) => { const s = node && node.closest && node.closest('[data-seat]'); return s && players[+s.dataset.seat] ? players[+s.dataset.seat].color : '#ffffff'; };
+    const touch = (e) => {
+      const b = stage.getBoundingClientRect();
+      last.x = e.clientX - b.left; last.y = e.clientY - b.top; last.t = performance.now(); last.c = seatColor(e.target);
+      Fx.ring(stage, last.x, last.y, last.c);
+    };
+    stage.addEventListener('pointerdown', touch, true);
     const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
 
     const ctx = {
       game, players, stage, seed,
       rng: U.rng(seed),
-      sound: U.sound,
+      /** Runde (ab 1) und Rundenzahl dieser Serie, Punkte aus den Runden davor. */
+      round: series.round, rounds: series.n, totals: series.totals.slice(),
+      /** Wer beginnt: in der ersten Runde ausgelost, danach reihum. */
+      starter() {
+        if (series.first == null) series.first = Math.floor(Math.random() * players.length);
+        return (series.first + series.round - 1) % players.length;
+      },
+      sound(name) {
+        U.sound(name);
+        if (over) return;
+        const fresh = performance.now() - last.t < 220;
+        if (name === 'good' && fresh) Fx.burst(stage, last.x, last.y, { n: 12, kind: 'star', colors: ['#fff6b0', '#ffd21c', last.c], size: 6, speed: 230, gravity: [0, 200], life: 0.55 });
+        if (name === 'boom') { if (fresh) Fx.burst(stage, last.x, last.y, { n: 18, colors: ['#ffd21c', '#ff8a2a', '#ff4a2a', '#5a5a66'], size: 7, speed: 340, glow: 60 }); Fx.shake(ctx.shaker); }
+      },
+      /**
+       * Effekte an einem Element oder an [x, y] der Bühne:
+       * burst(wo, Optionen), pop(wo, Text, Optionen), shake(Element), banner(Text, Zusatz)
+       */
+      fx: {
+        burst(w, o) { const [x, y] = Array.isArray(w) ? w : Fx.at(stage, w); Fx.burst(stage, x, y, o); },
+        pop(w, text, o) {
+          const [x, y] = Array.isArray(w) ? w : Fx.at(stage, w), s = !Array.isArray(w) && w.closest('[data-seat]');
+          Fx.pop(stage, x, y, text, Object.assign({ rot: s ? seatRot(+s.dataset.seat) : 0 }, o));
+        },
+        shake: Fx.shake, bump: Fx.bump,
+        banner(text, sub, ms) { Fx.banner(stage, text, sub, players.length > 1, ms); },
+        flip: Fx.flip,
+        /** Zeichenfunktion eines Kartenspiels umhüllen, damit Karten fliegen (siehe Fx.cards). */
+        cards: (draw, deck) => Fx.cards(stage, draw, deck),
+        coins: (a, b, o) => Fx.coins(stage, a, b, o),
+      },
       el,
       get over() { return over; },
       on(target, type, fn, opts) {
@@ -241,14 +209,22 @@
         id = requestAnimationFrame(tick);
         cleanups.push(() => { alive = false; cancelAnimationFrame(id); });
       },
-      setScore(i, v) { const s = seats[i]; if (s) s.scoreEl.textContent = v; },
-      setStatus(i, text) { const s = seats[i]; if (s) s.statusEl.textContent = text || ''; },
+      setScore(i, v) {
+        const s = seats[i];
+        if (!s || s.shown === v) return;
+        s.scoreEl.innerHTML = Sym.rich(v == null ? '' : v);
+        const num = typeof v === 'number' ? v : /^\d+(?!.*Schritte)/.test(v || '') ? parseInt(v, 10) : null;
+        if (num != null && s.num != null) gain(s, num - s.num);
+        s.shown = v; s.num = num;
+      },
+      setStatus(i, text) { const s = seats[i]; if (s) s.statusEl.innerHTML = Sym.rich(text || ''); },
       setActive(i) {
         seats.forEach((s, k) => s.root.classList.toggle('active', k === i));
       },
       /** Zentrale Meldung, die für alle lesbar ist (kurz eingeblendet). */
-      toast(text, ms) {
-        const t = el('div.toast', el('div', { text }), seatsTop() ? el('div.flip', { text }) : null);
+      toast(text, ms, bild) {
+        const html = (bild ? Sym.h(bild) + ' ' : '') + Sym.rich(text);
+        const t = el('div.toast', el('div', { html }), seatsTop() ? el('div.flip', { html }) : null);
         stage.appendChild(t);
         setTimeout(() => t.remove(), ms || 1400);
       },
@@ -258,7 +234,24 @@
       finish(result) {
         if (over) return;
         over = true;
-        setTimeout(() => showResult(game, players, result || {}, stage), 650);
+        setTimeout(() => showResult(game, players, result || {}, stage, series), 650);
+      },
+      /** Zugzeit in der Leiste eines Platzes. Ein neuer Aufruf ersetzt den alten, turnTimer(null) hält an. */
+      turnTimer(i, seconds, onEnd) {
+        if (turn) { turn.dead = true; turn.bar.remove(); turn = null; }
+        const s = i == null ? null : seats[i];
+        if (!s) return;
+        const t = turn = { bar: el('div.turn-bar', el('i')), end: performance.now() + seconds * 1000, dead: false };
+        s.inner.appendChild(t.bar);
+        const step = () => {
+          if (t.dead || over || !t.bar.isConnected) return;
+          const left = Math.max(0, t.end - performance.now());
+          t.bar.firstChild.style.transform = 'scaleX(' + left / seconds / 1000 + ')';
+          t.bar.classList.toggle('low', left < 4000);
+          if (left > 0) { requestAnimationFrame(step); return; }
+          t.bar.remove(); turn = null; onEnd();
+        };
+        step();
       },
       /** Countdown-Anzeige im Stage-Zentrum, ruft fn nach Ablauf. */
       timerBar(seconds, onEnd) {
@@ -278,20 +271,47 @@
       },
     };
 
-    let seats = [];
+    let seats = [], turn = null;
     const layout = game.layout || 'board';
     if (layout === 'zones') seats = buildZones(stage, players, ctx, scene, game);
     else seats = buildBoard(stage, players, ctx, scene, game);
 
     function seatsTop() { return players.length > 1; }
+    /** Blickrichtung eines Platzes in Grad. */
+    function seatRot(i) { const s = seats[i]; return !s ? 0 : layout === 'zones' ? s.rot : { bottom: 0, top: 180, left: 90, right: -90 }[s.side]; }
+    ctx.seatRot = seatRot;
+    ctx.shaker = ctx.center || stage;
+    /** Zugewinn neben der Punktzahl zeigen; schnelle Folgen werden zusammengezählt. */
+    function gain(s, d) {
+      if (!d) return;
+      s.gain = (s.gain || 0) + d;
+      if (s.gainTimer) return;
+      s.gainTimer = setTimeout(() => {
+        s.gainTimer = 0;
+        const g = Math.round(s.gain * 10) / 10; s.gain = 0;
+        if (!g || !stage.isConnected || Fx.calm()) return;
+        Fx.bump(s.scoreEl);
+        const n = el('span.gain' + (g < 0 ? '.minus' : ''), { text: (g > 0 ? '+' : '−') + Math.abs(g), style: { left: s.scoreEl.offsetLeft + s.scoreEl.offsetWidth / 2 + 'px', top: s.scoreEl.offsetTop + 'px' } });
+        s.scoreEl.parentNode.appendChild(n);
+        setTimeout(() => n.remove(), 1100);
+      }, 90);
+    }
+    // Rundenzähler am Platz und Ansage
+    const wins = series.cfg.kind === 'wins';
+    if (series.n > 1 || series.round > 1) {
+      seats.forEach((s, i) => s.scoreEl.before(el('div.seat-round', el('span', { text: series.n > 1 ? 'Runde ' + series.round + '/' + series.n : 'Siege' }),
+        wins ? el('b', { rich: series.wins[i] + ' 🏆' }) : el('b', { text: Best.num(series.totals[i]) }))));
+      Fx.banner(stage, 'Runde ' + series.round, series.n > 1 ? 'von ' + series.n : '', players.length > 1);
+    }
 
     // Menü-Knopf
     const exitBtn = el('button.exit-btn' + (layout === 'zones' && players.length > 1 ? '.mid' : ''), { text: '✕', title: 'Spiel beenden', 'data-action': 'exit' });
-    exitBtn.addEventListener('click', () => confirmExit(stage, game, players));
+    exitBtn.addEventListener('click', () => confirmExit(stage, game, players, series.step));
     stage.appendChild(exitBtn);
 
     current = {
       game, ctx,
+      get instance() { return instance; },
       destroy() {
         over = true;
         clearTimeout(sceneTimer);
@@ -304,6 +324,7 @@
   }
 
   function stopCurrent() {
+    if (leaveScreen) { leaveScreen(); leaveScreen = null; }
     if (current) { current.destroy(); current = null; }
   }
 
@@ -321,7 +342,7 @@
       const statusEl = el('div.bar-status');
       const controls = el('div.bar-controls');
       const inner = el('div.bar-inner',
-        el('div.bar-name', el('span.seat-dot'), el('span', { text: p.name + (p.cpu ? ' 🤖' : '') })),
+        el('div.bar-name', el('span.seat-dot'), el('span', { rich: p.name + (p.cpu ? ' 🤖' : '') })),
         statusEl, controls, scoreEl);
       const rootEl = el('div.bar.side-' + side, { style: { '--pc': p.color, '--pcd': p.dark }, 'data-seat': i }, inner);
       stage.appendChild(rootEl);
@@ -335,19 +356,22 @@
       stage.style.setProperty('--bar', B + 'px');
       const has = { top: false, bottom: false, left: false, right: false };
       seats.forEach((s) => { has[s.side] = true; });
+      // Schmale Handys: Name und Punkte oben, Karten und Knöpfe darunter
+      const slim = W < 620 && !has.left, Q = slim ? B + 34 : B;
+      stage.classList.toggle('slim', slim);
       // Auf breiten Tischen gehen die Seitenleisten über die volle Höhe, sonst die Leisten unten und oben über die volle Breite
       const tall = has.left && W > H * 1.2, L = tall ? B : 0, R = tall && has.right ? B : 0;
-      center.style.top = (has.top ? B : 0) + 'px';
-      center.style.bottom = (has.bottom ? B : 0) + 'px';
+      center.style.top = (has.top ? Q : 0) + 'px';
+      center.style.bottom = (has.bottom ? Q : 0) + 'px';
       center.style.left = (has.left ? B : 0) + 'px';
       center.style.right = (has.right ? B : 0) + 'px';
       seats.forEach((s) => {
         const r = s.root.style;
         const iw = (s.side === 'left' || s.side === 'right') ? H - (!tall && has.top ? B : 0) - (!tall && has.bottom ? B : 0) : W - L - R;
         s.inner.style.width = iw + 'px';
-        s.inner.style.height = B + 'px';
-        if (s.side === 'bottom') Object.assign(r, { left: L + 'px', right: R + 'px', bottom: '0px', height: B + 'px', top: '', width: '' });
-        if (s.side === 'top') Object.assign(r, { left: L + 'px', right: R + 'px', top: '0px', height: B + 'px', bottom: '', width: '' });
+        s.inner.style.height = (s.side === 'top' || s.side === 'bottom' ? Q : B) + 'px';
+        if (s.side === 'bottom') Object.assign(r, { left: L + 'px', right: R + 'px', bottom: '0px', height: Q + 'px', top: '', width: '' });
+        if (s.side === 'top') Object.assign(r, { left: L + 'px', right: R + 'px', top: '0px', height: Q + 'px', bottom: '', width: '' });
         if (s.side === 'left' || s.side === 'right') {
           Object.assign(r, { top: (!tall && has.top ? B : 0) + 'px', height: iw + 'px', width: B + 'px', bottom: '' });
           r.left = s.side === 'left' ? '0px' : '';
@@ -358,17 +382,17 @@
       });
       stage.style.setProperty('--exx', (tall ? B + 8 : 8) + 'px');
       stage.style.setProperty('--exy', (tall ? B + 8 : 8) + 'px');
-      const cw = W - (has.left ? B : 0) - (has.right ? B : 0), ch = H - (has.top ? B : 0) - (has.bottom ? B : 0);
+      const cw = W - (has.left ? B : 0) - (has.right ? B : 0), ch = H - (has.top ? Q : 0) - (has.bottom ? Q : 0);
       // Logos in den freien Ecken neben dem Spielfeld
-      const room = (cw - Math.min(cw, ch)) / 2;
+      const room = (cw - Math.min(cw, ch * (Themes.get(game.id).ratio || 1))) / 2;
       marks.forEach((m, i) => {
         const w = Math.min(room * 0.72, H * 0.3);
         m.hidden = room < 110 || (i === 1 && players.length < 2);
         Object.assign(m.style, { width: w + 'px', left: '', right: '', top: '', bottom: '' });
-        const off = room * 0.08 + (has.left ? B : 0), up = B + H * 0.02;
+        const off = room * 0.08 + (has.left ? B : 0), up = Q + H * 0.02;
         if (i === 0) Object.assign(m.style, { left: off + 'px', bottom: up + 'px' }); else Object.assign(m.style, { right: off + 'px', top: up + 'px' });
       });
-      scene({ W, H, panels: [{ x: 0, y: 0, w: W, h: H, rot: 0, seat: 0 }], board: { cx: (has.left ? B : 0) + cw / 2, cy: (has.top ? B : 0) + ch / 2, s: Math.min(cw, ch), w: cw, h: ch } }, !ev);
+      scene({ W, H, panels: [{ x: 0, y: 0, w: W, h: H, rot: 0, seat: 0 }], board: { cx: (has.left ? B : 0) + cw / 2, cy: (has.top ? Q : 0) + ch / 2, s: Math.min(cw, ch), w: cw, h: ch } }, !ev);
     }
     relayout();
     ctx.on(window, 'resize', relayout);
@@ -385,7 +409,7 @@
       const scoreEl = el('div.zone-score', { text: '' });
       const statusEl = el('div.zone-status');
       const body = el('div.zone-body');
-      const head = el('div.zone-head', el('div.bar-name', el('span.seat-dot'), el('span', { text: p.name + (p.cpu ? ' 🤖' : '') })), statusEl, scoreEl);
+      const head = el('div.zone-head', el('div.bar-name', el('span.seat-dot'), el('span', { rich: p.name + (p.cpu ? ' 🤖' : '') })), statusEl, scoreEl);
       const inner = el('div.zone-inner', body, head);
       const rootEl = el('div.zone', { style: { '--pc': p.color, '--pcd': p.dark }, 'data-seat': i }, inner);
       stage.appendChild(rootEl);
@@ -434,55 +458,80 @@
 
   /* -------------------------------------------------------------- Ergebnis */
 
-  function showResult(game, players, result, stage) {
+  function showResult(game, players, result, stage, series) {
     if (!current || current.ctx.stage !== stage) return;
-    const scores = result.scores || players.map(() => 0);
-    let winners = result.winners;
-    if (!winners) {
-      const max = Math.max(...scores);
-      winners = scores.map((s, i) => (s === max ? i : -1)).filter((i) => i >= 0);
-    }
-    const order = players.map((p, i) => i).sort((a, b) => {
-      const wa = winners.includes(a) ? 1 : 0;
-      const wb = winners.includes(b) ? 1 : 0;
-      if (wa !== wb) return wb - wa;
-      return scores[b] - scores[a];
-    });
-    const title = winners.length === 0 ? 'Unentschieden!'
-      : winners.length === 1 ? players[winners[0]].name + ' gewinnt!'
-        : (winners.length === players.length ? 'Unentschieden!' : winners.map((i) => players[i].name).join(' & ') + ' gewinnen!');
+    const n = players.length, has = !!result.scores, scores = result.scores || players.map(() => 0);
+    const best = (v) => { const m = Math.max(...v); return v.map((x, i) => (x === m ? i : -1)).filter((i) => i >= 0); };
+    const roundWinners = result.winners || best(scores);
+    Rounds.book(series, has ? scores : null, n > 1 || result.winners ? roundWinners : []);
+    const sum = series.cfg.kind === 'sum', multi = series.n > 1, last = series.round >= series.n;
+    // Wertung: einzelne Runde nach Spielregel, mehrere Runden nach Gesamtpunkten oder Siegen
+    const value = !multi ? scores : sum ? series.totals : series.wins;
+    const winners = !multi ? roundWinners : best(value);
+    const order = players.map((p, i) => i).sort((a, b) => ((winners.includes(b) ? 1 : 0) - (winners.includes(a) ? 1 : 0)) || value[b] - value[a] || scores[b] - scores[a]);
+    const who = (w) => (w.length === 0 || (w.length === n && n > 1) ? 'Unentschieden!' : w.length === 1 ? players[w[0]].name + ' gewinnt!' : w.map((i) => players[i].name).join(' & ') + ' gewinnen!');
+    const title = !last ? 'Runde ' + series.round + ' von ' + series.n : n === 1 ? (multi ? 'Alle Runden geschafft' : 'Runde beendet') : who(winners);
+    const sub = !last && n > 1 ? (roundWinners.length === 1 ? players[roundWinners[0]].name + ' holt die Runde.' : roundWinners.length ? 'Gleichstand in dieser Runde.' : 'Unentschieden in dieser Runde.') : '';
     U.sound('win');
+    if (last) Fx.confetti(stage, winners.length && winners.length < n ? winners.map((i) => players[i].color) : []);
 
+    const unit = result.unit ? ' ' + result.unit : '';
+    const ov = el('div.overlay.result', { 'data-overlay': last ? 'result' : 'round' });
+    const saved = {}; // Eintrag je Spieler
+    const go = (fn) => () => { U.sound('tap'); fn(); };
+    const btn = (cls, text, act, fn) => { const b = el('button.btn' + cls, { text, 'data-action': act }); b.addEventListener('click', go(fn)); return b; };
+    const nextRound = (more) => { series.n += more; series.round++; startGame(game, players, series); };
+
+    /** Knopf zum Eintragen in die Bestenliste, auf beiden Tischseiten gleich. */
+    function enterBtn(i, flip) {
+      if (!last || !series.cfg.best || players[i].cpu) return null;
+      const pts = Math.round(value[i]), p = Best.place(game.id, series.n, pts);
+      if (!saved[i] && !p) return null;
+      const b = el('button.btn.enter' + (saved[i] ? '.done' : '.primary'), { text: saved[i] ? 'Eingetragen' : 'Eintragen', 'data-action': 'enter', 'data-p': i });
+      b.addEventListener('click', go(() => {
+        if (saved[i]) { Best.open(stage, game, { rounds: series.n, flip, mark: saved[i] }); return; }
+        Best.entry(stage, game, { player: players[i], score: pts, unit: result.unit, rounds: series.n, flip, done(e) { saved[i] = e; draw(); Best.open(stage, game, { rounds: series.n, flip, mark: e }); } });
+      }));
+      return b;
+    }
     function panel(flip) {
-      const again = el('button.btn.primary', { text: 'Nochmal', 'data-action': 'again' });
-      again.addEventListener('click', () => { U.sound('tap'); startGame(game, players); });
-      const menu = el('button.btn', { text: 'Menü', 'data-action': 'menu' });
-      menu.addEventListener('click', () => { U.sound('tap'); showMenu(); });
-      const change = el('button.btn', { text: 'Spieler ändern' });
-      change.addEventListener('click', () => { U.sound('tap'); showSetup(game); });
+      const li = (i, k) => el('li' + (winners.includes(i) && (last || n > 1) ? '.win' : ''), { style: { '--pc': players[i].color, '--i': k } },
+        el('span.seat-dot'), el('span.rn', { rich: players[i].name + (players[i].cpu ? ' 🤖' : '') }),
+        multi && sum && has ? el('span.rp', { text: (scores[i] < 0 ? '−' : '+') + Best.num(Math.abs(scores[i])) }) : null,
+        multi ? el('span.rs', { rich: sum ? Best.num(series.totals[i]) + unit : series.wins[i] + ' 🏆' })
+          : has ? el('span.rs', { text: Best.num(scores[i]) + unit }) : null,
+        !multi && !sum && series.round > 1 ? el('span.rp', { rich: series.wins[i] + ' 🏆' }) : null,
+        enterBtn(i, flip));
+      const acts = !last ? [btn('.primary', 'Nächste Runde', 'next', () => nextRound(0))] : [
+        btn('.primary', 'Nochmal', 'again', () => { if (!multi && !sum) nextRound(1); else startGame(game, players, null, series.step); }),
+        sum || multi ? btn('', 'Weiter: +' + Rounds.word(series.step), 'more', () => nextRound(series.step)) : null,
+        series.cfg.best ? btn('', 'Bestenliste', 'best', () => Best.open(stage, game, { rounds: series.n, flip })) : null,
+        btn('', 'Spieler ändern', 'players', () => showSetup(game))];
+      acts.push(btn('', 'Menü', 'menu', showMenu));
       return el('div.result-panel' + (flip ? '.flip' : ''),
         el('div.result-title', { text: title }),
-        result.note ? el('div.result-note', { text: result.note }) : null,
-        players.length > 1 || result.scores ? el('ol.result-list', order.map((i) => el('li' + (winners.includes(i) ? '.win' : ''), { style: { '--pc': players[i].color } },
-          el('span.seat-dot'), el('span.rn', { text: players[i].name + (players[i].cpu ? ' 🤖' : '') }),
-          result.scores ? el('span.rs', { text: scores[i] + (result.unit ? ' ' + result.unit : '') }) : null))) : null,
-        el('div.result-actions', again, change, menu));
+        sub || result.note ? el('div.result-note', { text: [sub, result.note].filter(Boolean).join(' ') }) : null,
+        n > 1 || has ? el('ol.result-list' + (n > 2 ? '.many' : ''), order.map(li)) : null,
+        el('div.result-actions', acts));
     }
-    const ov = el('div.overlay.result', { 'data-overlay': 'result' },
-      players.length > 1 ? panel(true) : null,
-      panel(false));
+    function draw() { ov.replaceChildren(...(n > 1 ? [panel(true)] : []), panel(false)); }
+    draw();
     stage.appendChild(ov);
+    // Spielt nur der Computer, geht es von allein weiter
+    if (!last && players.every((p) => p.cpu)) setTimeout(() => { if (ov.isConnected) nextRound(0); }, 2500);
   }
 
-  function confirmExit(stage) {
+  function confirmExit(stage, game, players, rounds) {
     if (stage.querySelector('.overlay.confirm')) return;
     const keep = el('button.btn.primary', { text: 'Weiterspielen' });
+    const again = el('button.btn', { text: 'Neu anfangen', 'data-action': 'restart' });
     const leave = el('button.btn', { text: 'Zum Menü', 'data-action': 'leave' });
-    const ov = el('div.overlay.confirm', el('div.result-panel', el('div.result-title', { text: 'Spiel beenden?' }), el('div.result-actions', keep, leave)));
+    const ov = el('div.overlay.confirm', el('div.result-panel', el('div.result-title', { text: 'Spiel beenden?' }), el('div.result-actions', keep, again, leave)));
     keep.addEventListener('click', () => ov.remove());
+    again.addEventListener('click', () => startGame(game, players, null, rounds));
     leave.addEventListener('click', () => showMenu());
     stage.appendChild(ov);
   }
 
-  window.Table = { register, boot, games, COLORS, showMenu };
+  window.Table = { register, boot, games, COLORS, showMenu, start: startGame, current: () => current };
 })();

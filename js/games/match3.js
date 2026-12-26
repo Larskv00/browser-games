@@ -1,6 +1,6 @@
 /*
  * Match-3-Familie mit gemeinsamer Engine: Steine tauschen (oder Reihen schieben), 3 gleiche in einer Linie verschwinden.
- * Varianten: Bonbongarten, Dreierkette, Auftragsmatch, Pharaonenschatz, Schatzsuche, Reihenschieber, Steigflut.
+ * Varianten: Bonbongarten, Dreierkette, Auftragsmatch, Schatzsuche, Reihenschieber, Steigflut.
  */
 (function () {
   'use strict';
@@ -9,12 +9,11 @@
   const box = (accent, inner) => '<svg viewBox="0 0 100 100"><rect x="8" y="8" width="84" height="84" rx="16" fill="' + accent + '33"/>' + inner + '</svg>';
   const C = G.GEM_COLORS;
   const gemSvg = (x, y, k, s) => '<circle cx="' + x + '" cy="' + y + '" r="' + (s || 9) + '" fill="' + C[k] + '"/>';
-  const ANUBIS = ['🏺', '🪲', '👁️', '🐍', '🔱', '☀️'];
 
   function engine(st, o) {
     const R = o.rows || 8, Cn = o.cols || 8, K = o.colors || 6;
     const make = () => ({ id: G.id(), k: st.rng.int(K) });
-    const isBlock = (t) => t && t.block;
+    const isBlock = (t) => t && t.block, isCoin = (t) => !!(t && t.coin), solid = (t) => t && !t.block && !t.coin;
     let g;
     // Startfeld ohne fertige Dreier
     do {
@@ -23,7 +22,7 @@
     if (o.rising) for (let r = 0; r < Math.floor(R / 2); r++) g[r].fill(null);
     const hud = el('div.solo-hud');
     st.body.appendChild(hud);
-    const v = G.view(st.body);
+    const v = G.view(st.body, { fx: st.ctx.fx });
     let sel = null, busy = false, newIds = new Set(), chain = 0;
     const S = { g, hud, v, R, Cn, render: null, level: 1 };
 
@@ -32,8 +31,25 @@
       for (let r = Math.floor(R / 3); r < R; r++) for (let c = 0; c < Cn; c++) if (!isBlock(g[r][c])) spots.push([r, c]);
       st.rng.shuffle(spots).slice(0, n).forEach(([r, c]) => { g[r][c] = { id: G.id(), block: 2 }; });
     }
+    /** Schätze liegen ganz oben und müssen bis zur untersten Reihe fallen. */
+    function placeCoins(n) {
+      const cs = st.rng.shuffle(Array.from({ length: Cn }, (_, c) => c).filter((c) => !isBlock(g[0][c]) && !isCoin(g[0][c]))).slice(0, n);
+      cs.forEach((c, i) => { g[0][c] = { id: G.id(), coin: o.coins[(i + S.level) % o.coins.length] }; newIds.add(g[0][c].id); });
+    }
     if (o.blocks) placeBlocks(o.blocks);
     S.placeBlocks = placeBlocks;
+    S.placeCoins = placeCoins;
+    /** Schätze in der untersten Reihe einsammeln. */
+    function collect() {
+      let n = 0;
+      for (let c = 0; c < Cn; c++) if (isCoin(g[R - 1][c])) {
+        const node = v.board.querySelector('.gtile[data-tid="' + g[R - 1][c].id + '"]');
+        if (node) { st.ctx.fx.burst(node, { n: 26, kind: 'star', colors: ['#ffe14a', '#fff6b0', '#ffb01c'], size: 8, speed: 380 }); st.ctx.fx.pop(node, '+' + o.coinValue, { color: '#ffe14a', size: 34 }); }
+        g[R - 1][c] = null; n++; st.add(o.coinValue);
+      }
+      if (n) st.ctx.sound('win');
+      return n;
+    }
 
     const swap = (a, b) => { const t = g[a[0]][a[1]]; g[a[0]][a[1]] = g[b[0]][b[1]]; g[b[0]][b[1]] = t; };
     function shiftLine(r, c, dir, back) {
@@ -58,7 +74,7 @@
     }
 
     function trigger(set, r, c, t, otherK) {
-      const add = (a, b) => { if (G.inside(g, a, b) && g[a][b] && !isBlock(g[a][b])) set.add(a + ',' + b); };
+      const add = (a, b) => { if (G.inside(g, a, b) && solid(g[a][b])) set.add(a + ',' + b); };
       if (t.special === 'bomb') for (let a = r - 1; a <= r + 1; a++) for (let b = c - 1; b <= c + 1; b++) add(a, b);
       if (t.special === 'line') { for (let k = 0; k < Cn; k++) add(r, k); for (let k = 0; k < R; k++) add(k, c); }
       if (t.special === 'star') { const kk = otherK != null ? otherK : t.k; for (let a = 0; a < R; a++) for (let b = 0; b < Cn; b++) if (g[a][b] && g[a][b].k === kk) add(a, b); }
@@ -96,7 +112,7 @@
       set.forEach((s) => {
         const [r, c] = s.split(',').map(Number);
         const t = g[r][c];
-        if (!t || isBlock(t)) return;
+        if (!solid(t)) return;
         cleared.push(t);
         pts += o.value ? o.value(t.k) : 10;
         g[r][c] = null;
@@ -120,7 +136,7 @@
         render();
         if (!n) {
           busy = false;
-          if (!anyMove()) { const all = g.flat().filter((t) => t && !isBlock(t)); st.rng.shuffle(all); let i = 0; for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) if (g[r][c] && !isBlock(g[r][c])) g[r][c] = all[i++]; render(); }
+          if (!anyMove()) shuffle();
           if (o.after) o.after(S);
           return;
         }
@@ -128,10 +144,26 @@
           if (o.rising) G.gravity(g, null, isBlock);
           else G.gravity(g, (r, c) => { const t = make(); newIds.add(t.id); return t; }, isBlock);
           render();
-          st.ctx.after(230, () => step(null, null));
+          st.ctx.after(230, () => {
+            if (o.coins && collect()) { G.gravity(g, (r, c) => { const t = make(); newIds.add(t.id); return t; }, isBlock); render(); st.ctx.after(230, () => step(null, null)); return; }
+            step(null, null);
+          });
         });
       };
       step(swapped, forced);
+    }
+
+    /** Kein Zug mehr möglich: Steine neu mischen, bis wieder einer geht und keine fertige Linie liegt. */
+    function shuffle() {
+      const all = g.flat().filter(solid);
+      for (let k = 0; k < 40; k++) {
+        st.rng.shuffle(all);
+        let i = 0;
+        for (let r = 0; r < R; r++) for (let c = 0; c < Cn; c++) if (solid(g[r][c])) g[r][c] = all[i++];
+        if (!G.lines(g).length && anyMove()) break;
+      }
+      st.ctx.fx.pop(v.board, 'Neu gemischt', { rot: st.zone.rot, size: 28 });
+      render();
     }
 
     function attempt(a, b) {
@@ -212,7 +244,7 @@
     function render(W, H) {
       W = W || st.body.clientWidth; H = H || st.body.clientHeight;
       if (!W || !H) return;
-      const top = o.hud ? H * 0.12 : 0;
+      const top = o.hud ? G.headroom(st, H, 0.12, H * Cn / R) : 0;
       v.layout(R, Cn, W, H - top, 0.03);
       v.board.style.top = (top + parseFloat(v.board.style.top)) + 'px';
       if (o.hud) { hud.style.fontSize = Math.max(12, Math.min(top * 0.42, 22)) + 'px'; hud.innerHTML = o.hud(S); }
@@ -221,10 +253,11 @@
         const t = g[r][c];
         if (!t) continue;
         let html;
-        if (t.block) html = '<span class="stone' + (t.block === 1 ? ' cracked' : '') + '"></span>';
-        else if (o.symbols) html = '<span class="sym-tile" style="--g:' + C[t.k] + '">' + o.symbols[t.k] + '</span>';
+        if (t.coin) html = '<span class="m3-coin">' + Sym.h(t.coin) + '</span>';
+        else if (t.block) html = '<span class="stone' + (t.block === 1 ? ' cracked' : '') + '"></span>';
+        else if (o.symbols) html = '<span class="sym-tile" style="--g:' + C[t.k] + '">' + Sym.h(o.symbols[t.k]) + '</span>';
         else html = G.gemHtml(t.k);
-        if (t.special) html += '<span class="special">' + (t.special === 'bomb' ? '💣' : t.special === 'line' ? '⚡' : '🌟') + '</span>';
+        if (t.special) html += '<span class="special">' + Sym.h(t.special === 'bomb' ? '💣' : t.special === 'line' ? '⚡' : '🌟') + '</span>';
         items.push({ id: t.id, r, c, html, cls: (sel && sel[0] === r && sel[1] === c ? 'sel' : '') + (o.rising && r === 0 ? ' danger' : ''), from: newIds.has(t.id) ? (o.rising ? { r: R, c } : { r: -1, c }) : null });
       }
       newIds = new Set();
@@ -272,31 +305,32 @@
   }));
 
   Table.registerSolo(Object.assign({}, common, {
-    id: 'pharaonenschatz', name: 'Pharaonenschatz', accent: '#d9a441',
-    icon: box('#d9a441', '<path d="M50 16L84 80H16z" fill="#d9a441"/><path d="M50 16L84 80H50z" fill="#b8862b"/><text x="50" y="72" font-size="22" text-anchor="middle">👁️</text>'),
-    description: 'Match-3 mit wertvollen Symbolen. Seltene Symbole bringen mehr Punkte.',
-    rules: ['Tausche benachbarte Symbole, damit 3 gleiche in einer Linie stehen.', 'Jedes Symbol hat einen eigenen Wert: 🏺 10, 🪲 15, 👁️ 20, 🐍 25, 🔱 30, ☀️ 40.', '4er-Reihen ergeben Bomben oder Blitze, 5er-Reihen einen Stern. Nach 3 Minuten zählen die Punkte.'],
-    setup(st) {
-      const VAL = [10, 15, 20, 25, 30, 40];
-      return { render: engine(st, { colors: 6, symbols: ANUBIS, specials: 'lines', value: (k) => VAL[k] }).render };
-    },
-  }));
-
-  Table.registerSolo(Object.assign({}, common, {
-    id: 'schatzsuche', name: 'Schatzsuche', accent: '#c4823a', seconds: 240,
+    id: 'schatzsuche', name: 'Schatzsuche', accent: '#c4823a', seconds: 180,
     icon: box('#c4823a', '<rect x="18" y="40" width="64" height="40" rx="6" fill="#8a5a2b"/><rect x="18" y="32" width="64" height="16" rx="6" fill="#a8703a"/><rect x="44" y="44" width="12" height="12" rx="2" fill="#ffd84d"/>' + gemSvg(30, 24, 5, 7) + gemSvg(70, 24, 1, 7)),
-    description: 'Räume Steinblöcke mit Bomben und Blitzen frei. Jedes freie Feld bringt dich zum nächsten Schatz.',
-    rules: ['Tausche benachbarte Steine, damit 3 gleiche in einer Linie stehen.', 'Graue Felsen fallen nicht. Räumst du direkt daneben ab, bekommen sie Risse und zerbrechen.', '4er-Reihen ergeben Bomben 💣 oder Blitze ⚡, 5er einen Stern 🌟.', 'Sind alle Felsen weg, kommt das nächste Level mit mehr Felsen. Nach 4 Minuten zählen die Punkte.'],
+    description: 'Räume Steine und Felsen aus dem Weg, damit die Schätze bis ganz nach unten fallen.',
+    rules: ['Tausche benachbarte Steine, damit 3 gleiche in einer Linie stehen. Sie verschwinden und alles darüber rutscht nach.', 'Oben liegen Schätze. Räume unter ihnen ab, bis sie in der untersten Reihe ankommen. Jeder Schatz bringt 250 Punkte.', 'Graue Felsen halten die Schätze auf. Räumst du zweimal direkt daneben ab, zerbrechen sie.', '4er-Reihen ergeben Bomben 💣 oder Blitze ⚡, 5er einen Stern 🌟.', 'Sind alle Schätze geborgen, kommt das nächste Level mit mehr Schätzen und Felsen. Nach 3 Minuten zählen die Punkte.'],
     setup(st) {
+      const count = (lv) => Math.min(6, 1 + lv);
+      let left = count(1);
       const s = engine(st, {
-        colors: 6, specials: 'lines', blocks: 6,
-        hud: (S) => 'Level ' + S.level + ' · Felsen: ' + S.g.flat().filter((t) => t && t.block).length,
+        rows: 9, cols: 9, colors: 6, specials: 'lines', blocks: 5, coins: ['💰', '👑', '🏆', '💎'], coinValue: 250,
+        hud: (S) => 'Level ' + S.level + ' <span class="goal">' + S.g.flat().filter((t) => t && t.coin).map((t) => Sym.h(t.coin)).join('') + '</span>',
         after(S) {
-          if (!S.g.flat().some((t) => t && t.block)) { st.add(300 * S.level); S.level++; st.ctx.sound('win'); S.placeBlocks(5 + S.level * 2); }
+          left = S.g.flat().filter((t) => t && t.coin).length;
+          if (!left) {
+            st.add(200 * S.level);
+            st.ctx.sound('win');
+            st.ctx.fx.pop(S.v.board, 'Level ' + S.level + ' geschafft! +' + 200 * S.level, { rot: st.zone.rot, color: '#ffe14a', size: 34, ms: 1500 });
+            S.level++;
+            S.placeBlocks(4 + S.level);
+            S.placeCoins(count(S.level));
+          }
           S.render();
         },
       });
-      return { render: s.render };
+      s.v.board.classList.add('m3-chest');
+      s.placeCoins(count(1));
+      return { render: s.render, S: s };
     },
   }));
 

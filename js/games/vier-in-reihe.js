@@ -1,6 +1,8 @@
 /* Vier in Reihe: Steine in Spalten fallen lassen, vier in einer Linie gewinnt. */
 (function () {
   'use strict';
+  // Gesicht der Kugeln
+  const SMILE = 'url("' + Sym.enc('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="#2a0f05"><ellipse cx="36" cy="40" rx="6" ry="10"/><ellipse cx="64" cy="40" rx="6" ry="10"/></g><g fill="#fff"><circle cx="34" cy="36" r="2.4"/><circle cx="62" cy="36" r="2.4"/></g><path d="M25 57Q50 88 75 57" fill="none" stroke="#2a0f05" stroke-width="6" stroke-linecap="round"/></svg>') + '")';
   const COLS = 7, ROWS = 6;
 
   function winLine(b, who) {
@@ -105,7 +107,7 @@
     start(ctx) {
       const { el } = ctx;
       const b = Array.from({ length: ROWS }, () => Array(COLS).fill(-1));
-      let turn = ctx.rng() < 0.5 ? 0 : 1;
+      let turn = ctx.starter();
       let busy = false;
 
       const board = el('div.c4-board');
@@ -136,12 +138,12 @@
         const r = dropRow(b, c);
         if (r < 0) { ctx.sound('bad'); return; }
         b[r][c] = turn;
-        const disc = el('div.c4-disc', { style: { '--pc': ctx.players[turn].color, '--drop': (r + 1) } });
+        const disc = el('div.c4-disc', { style: { '--pc': ctx.players[turn].color, '--drop': (r + 1), '--smile': SMILE } });
         cells[c][r].appendChild(disc);
         ctx.sound('drop');
         const line = winLine(b, turn);
         if (line) {
-          line.forEach(([rr, cc]) => cells[cc][rr].classList.add('win'));
+          line.forEach(([rr, cc], k) => { cells[cc][rr].classList.add('win'); setTimeout(() => ctx.fx.burst(cells[cc][rr], { n: 18, kind: 'star', colors: [ctx.players[turn].color, '#ffffff', '#ffd21c'], speed: 300, size: 8, glow: 50 }), 350 + k * 90); });
           ctx.setActive(null);
           ctx.finish({ winners: [turn] });
           return;

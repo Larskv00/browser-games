@@ -35,6 +35,14 @@
       const px = cv.width / 2 + dx * dpr, py = cv.height / 2 + dy * dpr;
       return [(px - a.ox) / a.scale, (py - a.oy) / a.scale];
     };
+    /** Weltpunkt in Bühnenkoordinaten, dazu Funken und aufsteigender Text an einer Stelle der Spielwelt. */
+    a.toStage = (x, y) => {
+      const r = cv.getBoundingClientRect(), b = ctx.stage.getBoundingClientRect(), z = b.width / (ctx.stage.clientWidth || 1) || 1, dpr = cv.width / (cv.offsetWidth || 1);
+      const dx = (x * a.scale + a.ox - cv.width / 2) / dpr, dy = (y * a.scale + a.oy - cv.height / 2) / dpr, t = (a.zone ? a.zone.rot : 0) * Math.PI / 180;
+      return [(r.left + r.width / 2 - b.left) / z + dx * Math.cos(t) - dy * Math.sin(t), (r.top + r.height / 2 - b.top) / z + dx * Math.sin(t) + dy * Math.cos(t)];
+    };
+    a.spark = (x, y, o) => { if (ctx.fx) ctx.fx.burst(a.toStage(x, y), o); };
+    a.pop = (x, y, text, o) => { if (ctx.fx) ctx.fx.pop(a.toStage(x, y), text, Object.assign({ rot: a.zone ? a.zone.rot : 0 }, o)); };
     return a;
   }
 
@@ -49,7 +57,7 @@
 
   /** Knopf in der Leiste eines Spielers, der gehalten werden kann. */
   function barBtn(ctx, pi, text, cls) {
-    const b = el('button.ar-btn' + (cls ? '.' + cls : ''), { text });
+    const b = el('button.ar-btn' + (cls ? '.' + cls : ''), { rich: text });
     ctx.bars[pi].controls.appendChild(b);
     const st = hold(ctx, b);
     st.el = b;

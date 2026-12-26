@@ -36,5 +36,23 @@
   /** Abstand in Feldern zwischen zwei Punkten im Raster. */
   const manhattan = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 
-  window.Brett = { s, svg, diceRow, manhattan };
+  /**
+   * Figur läuft sichtbar: node steht schon am Ziel (transform-Attribut), pts sind die Stationen [x, y] in Brett-Einheiten.
+   * o: { ms je Schritt, hop: Sprunghöhe, tail: Zusatz im transform, z. B. ' rotate(90deg)' }
+   */
+  function walk(node, pts, o) {
+    if (!node || !node.animate || pts.length < 2 || Fx.calm()) return 0;
+    const q = o || {}, step = q.ms || 110, hop = q.hop == null ? 0.35 : q.hop, tail = q.tail || '', T = Math.min(1400, step * (pts.length - 1));
+    const at = (x, y) => 'translate(' + x + 'px,' + y + 'px)' + tail;
+    const kf = [];
+    pts.forEach((p, i) => {
+      kf.push({ transform: at(p[0], p[1]), offset: i / (pts.length - 1), easing: 'ease-out' });
+      if (hop && i < pts.length - 1) kf.push({ transform: at((p[0] + pts[i + 1][0]) / 2, (p[1] + pts[i + 1][1]) / 2 - hop), offset: (i + 0.5) / (pts.length - 1), easing: 'ease-in' });
+    });
+    if (node.parentNode) node.parentNode.appendChild(node);
+    node.animate(kf, { duration: T });
+    return T;
+  }
+
+  window.Brett = { walk, s, svg, diceRow, manhattan };
 })();

@@ -21,6 +21,7 @@
         }
         else if (k === 'text') node.textContent = v;
         else if (k === 'html') node.innerHTML = v;
+        else if (k === 'rich') node.innerHTML = Sym.rich(v); // Zeichen im Text werden gezeichnete Figuren
         else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
         else if (k === 'dataset') Object.assign(node.dataset, v);
         else node.setAttribute(k, v === true ? '' : v);
